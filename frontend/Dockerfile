@@ -1,8 +1,7 @@
 FROM node:20-alpine
-RUN apk add --no-cache python3 make g++
 WORKDIR /app
 COPY package*.json ./
-RUN npm install --production
+RUN npm install
 COPY . .
 EXPOSE 3000
-CMD ["npm", "run dev"]
+CMD ["npm", "run", "dev", "--", "--host", "0.0.0.0"]
