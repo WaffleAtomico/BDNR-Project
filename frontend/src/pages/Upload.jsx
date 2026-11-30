@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
+import { ImagePlus, TriangleAlert } from 'lucide-react'
 import SmartImage from '../components/SmartImage.jsx'
 import { DEMO_USER, createPin, uploadImage } from '../api/client.js'
-import { newId } from '../lib/normalize.js'
 import { usePinModal } from '../components/PinModal.jsx'
 
 const ALLOWED = ['image/png', 'image/jpeg', 'image/gif']
@@ -58,7 +58,6 @@ export default function Upload() {
       pin_id: String(Date.now()) + Math.floor(Math.random() * 1000),
       title: form.title.trim(),
       description: form.description.trim(),
-      // R2 sólo devuelve una key (no URL pública): se usa la URL que indique el usuario o la key
       url: form.url.trim() || upload.key || '',
       tags: form.tags.split(',').map((t) => t.trim()).filter(Boolean),
       author_id: DEMO_USER.id,
@@ -79,7 +78,6 @@ export default function Upload() {
   return (
     <>
       <h1 className="page-title">Crear pin</h1>
-      <p className="page-sub">Sube una imagen a Cloudflare R2 y publica el pin en MongoDB.</p>
       <div className="upload-layout">
         <div className="stack">
           {preview ? (
@@ -90,9 +88,8 @@ export default function Upload() {
               </button>
             </>
           ) : (
-            <div
+            <label
               className={`dropzone ${drag ? 'drag' : ''}`}
-              onClick={() => inputRef.current?.click()}
               onDragOver={(e) => {
                 e.preventDefault()
                 setDrag(true)
@@ -104,12 +101,18 @@ export default function Upload() {
                 pick(e.dataTransfer.files?.[0])
               }}
             >
-              <div style={{ fontSize: 36 }}>⬆️</div>
+              <ImagePlus size={32} strokeWidth={1.5} aria-hidden="true" />
               <strong>Arrastra una imagen o haz clic</strong>
               <span className="small">PNG, JPG, JPEG o GIF · máx. 5 MB</span>
-            </div>
+              <input
+                ref={inputRef}
+                type="file"
+                accept=".png,.jpg,.jpeg,.gif,image/png,image/jpeg,image/gif"
+                className="visually-hidden"
+                onChange={(e) => pick(e.target.files?.[0])}
+              />
+            </label>
           )}
-          <input ref={inputRef} type="file" accept=".png,.jpg,.jpeg,.gif,image/png,image/jpeg,image/gif" hidden onChange={(e) => pick(e.target.files?.[0])} />
           {fileError && <p className="form-error">{fileError}</p>}
           {file && (
             <>
@@ -117,33 +120,24 @@ export default function Upload() {
                 {file.name} · {(file.size / 1024).toFixed(0)} KB
               </div>
               <button className="btn dark" onClick={doUpload} disabled={upload.status === 'sending'}>
-                {upload.status === 'sending' ? 'Subiendo…' : 'Subir a R2'}
+                {upload.status === 'sending' ? 'Subiendo…' : 'Subir imagen'}
               </button>
             </>
           )}
-          {upload.status === 'done' && (
-            <p className="form-ok">
-              Subida correcta. Key: <code>{upload.key}</code>
-            </p>
-          )}
+          {upload.status === 'done' && <p className="form-ok">Imagen subida.</p>}
           {upload.status === 'error' &&
             (upload.error?.routeMissing ? (
-              <div className="notice">
-                🚧 <strong>Subida a R2 no disponible:</strong> el backend no expone <code>POST /r2/upload</code>. Puedes publicar el pin igualmente
-                indicando una URL de imagen.
-              </div>
+              <p className="form-error">
+                <TriangleAlert size={14} aria-hidden="true" /> La subida no está disponible. Puedes publicar con una URL de imagen.
+              </p>
             ) : (
               <p className="form-error">No se pudo subir: {upload.error?.message}</p>
             ))}
         </div>
 
         <form className="stack" onSubmit={submit}>
-          <div className="notice">
-            Integración incompleta: R2 devuelve una <em>key</em>, no una URL pública. Para que la imagen se vea en el feed, indica una URL pública de la
-            imagen.
-          </div>
           <div className="field">
-            <label>Título *</label>
+            <label>Título</label>
             <input className="input" value={form.title} onChange={(e) => setForm({ ...form, title: e.target.value })} required maxLength={200} />
           </div>
           <div className="field">
@@ -151,23 +145,17 @@ export default function Upload() {
             <textarea className="textarea" value={form.description} onChange={(e) => setForm({ ...form, description: e.target.value })} />
           </div>
           <div className="field">
-            <label>URL de la imagen {upload.key ? '(opcional, si no se usa la key de R2)' : '*'}</label>
+            <label>URL de la imagen</label>
             <input className="input" type="url" value={form.url} onChange={(e) => setForm({ ...form, url: e.target.value })} placeholder="https://…" />
           </div>
           <div className="field">
-            <label>Etiquetas (separadas por coma)</label>
+            <label>Etiquetas</label>
             <input className="input" value={form.tags} onChange={(e) => setForm({ ...form, tags: e.target.value })} placeholder="Animals, DIY" />
-          </div>
-          <div className="field">
-            <label>Tablero</label>
-            <select className="input" disabled title="Próximamente: no hay endpoint para guardar pines en tableros">
-              <option>Próximamente</option>
-            </select>
           </div>
           {save.status === 'error' && <p className="form-error">No se pudo publicar: {save.error}</p>}
           {save.status === 'done' && (
             <p className="form-ok">
-              ¡Pin publicado! ID {save.pin.pin_id}.{' '}
+              Pin publicado.{' '}
               <button type="button" className="btn small" onClick={() => openPin({ id: save.pin.pin_id, image: save.pin.url, title: save.pin.title })}>
                 Ver pin
               </button>

@@ -1,3 +1,5 @@
+import { Construction, Inbox, TriangleAlert } from 'lucide-react'
+
 // Estados reutilizables: skeleton, vacío, error, no disponible
 export function SkeletonGrid({ count = 10 }) {
   const ratios = [1.3, 1, 1.5, 0.9, 1.2]
@@ -23,10 +25,10 @@ export function SkeletonList({ count = 4 }) {
   )
 }
 
-export function EmptyState({ title = 'No hay nada aquí todavía', text, icon = '📭', children }) {
+export function EmptyState({ title = 'No hay nada aquí todavía', text, icon: Icon = Inbox, children }) {
   return (
     <div className="state empty">
-      <div className="state-icon">{icon}</div>
+      <Icon className="state-icon" size={28} strokeWidth={1.6} aria-hidden="true" />
       <strong>{title}</strong>
       {text && <p>{text}</p>}
       {children}
@@ -37,10 +39,10 @@ export function EmptyState({ title = 'No hay nada aquí todavía', text, icon = 
 export function UnavailableState({ feature = 'Esta función', path }) {
   return (
     <div className="state unavailable">
-      <div className="state-icon">🚧</div>
+      <Construction className="state-icon" size={28} strokeWidth={1.6} aria-hidden="true" />
       <strong>{feature}: no disponible</strong>
       <p>
-        El backend todavía no expone este endpoint
+        Esta función todavía no está conectada con el backend
         {path ? (
           <>
             {' '}
@@ -57,8 +59,8 @@ export function ErrorState({ error, onRetry }) {
   const status = error?.status
   return (
     <div className="state error">
-      <div className="state-icon">⚠️</div>
-      <strong>{status === 0 ? 'Sin conexión con el backend' : `Error al cargar${status ? ` (${status})` : ''}`}</strong>
+      <TriangleAlert className="state-icon" size={28} strokeWidth={1.6} aria-hidden="true" />
+      <strong>{status === 0 ? 'Sin conexión con el backend' : 'No se pudo cargar'}</strong>
       <p className="err-detail">{error?.message || String(error)}</p>
       {onRetry && (
         <button className="btn" onClick={onRetry}>

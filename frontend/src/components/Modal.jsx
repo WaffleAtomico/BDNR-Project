@@ -1,3 +1,4 @@
+import { X } from 'lucide-react'
 import { useEffect } from 'react'
 
 export default function Modal({ onClose, children, wide }) {
@@ -14,7 +15,7 @@ export default function Modal({ onClose, children, wide }) {
     <div className="modal-backdrop" onMouseDown={onClose}>
       <div className={`modal ${wide ? 'wide' : ''}`} onMouseDown={(e) => e.stopPropagation()} role="dialog" aria-modal="true">
         <button className="modal-close" onClick={onClose} aria-label="Cerrar">
-          ✕
+          <X size={18} aria-hidden="true" />
         </button>
         {children}
       </div>

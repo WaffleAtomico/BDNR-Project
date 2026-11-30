@@ -1,3 +1,4 @@
+import { Compass } from 'lucide-react'
 import { Route, Routes } from 'react-router-dom'
 import Header from './components/Header.jsx'
 import { PinModalProvider } from './components/PinModal.jsx'
@@ -25,7 +26,16 @@ export default function App() {
           <Route path="/profile" element={<Profile />} />
           <Route path="/upload" element={<Upload />} />
           <Route path="/admin" element={<Admin />} />
-          <Route path="*" element={<EmptyState title="Página no encontrada" icon="🧭" />} />
+          <Route
+            path="*"
+            element={
+              <EmptyState
+                title="Página no encontrada"
+                icon={Compass}
+                text="Revisa la dirección o vuelve al inicio."
+              />
+            }
+          />
         </Routes>
       </main>
     </PinModalProvider>

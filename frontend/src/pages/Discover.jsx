@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import { Compass } from 'lucide-react'
 import Section from '../components/Section.jsx'
 import { Masonry } from '../components/PinGrid.jsx'
 import { AsyncBlock, EmptyState, SkeletonGrid } from '../components/States.jsx'
@@ -29,16 +30,13 @@ export default function Discover() {
   return (
     <>
       <h1 className="page-title">Descubrir</h1>
-      <p className="page-sub">Pines lejanos en tu grafo de intereses: sal de tu burbuja.</p>
       <Section
-        title="Más allá de tu red"
-        source="Dgraph"
-        subtitle="Imágenes completadas desde MongoDB"
+        title="Fuera de tus temas habituales"
         actions={
           <div className="chips">
             {[2, 3, 4].map((h) => (
               <button key={h} className={`chip ${minHops === h ? 'active' : ''}`} onClick={() => setMinHops(h)}>
-                ≥ {h} saltos
+                {h} saltos
               </button>
             ))}
           </div>
@@ -46,9 +44,9 @@ export default function Discover() {
       >
         <AsyncBlock
           res={res}
-          feature="Descubrimiento por saltos"
+          feature="Descubrimiento"
           skeleton={<SkeletonGrid />}
-          empty={<EmptyState title="No encontramos pines tan lejanos" text="Prueba con menos saltos." icon="🧭" />}
+          empty={<EmptyState title="No encontramos ideas tan lejanas" text="Prueba con menos saltos." icon={Compass} />}
         >
           {(pins) => <Masonry pins={pins} metaFor={(p) => (p.distanceHops != null ? `${p.distanceHops} saltos` : null)} />}
         </AsyncBlock>

@@ -1,5 +1,6 @@
 import { useState } from 'react'
 import { Link, useLocation, useParams } from 'react-router-dom'
+import { ArrowLeft, Image, Users } from 'lucide-react'
 import Section from '../components/Section.jsx'
 import PinGrid from '../components/PinGrid.jsx'
 import Modal from '../components/Modal.jsx'
@@ -14,20 +15,19 @@ function CollaboratorsModal({ boardId, onClose }) {
   const res = useAsync(() => getCollaboratorSuggestions(DEMO_USER.id, boardId, { min_matches: minMatches, limit: 10 }), [boardId, minMatches])
   return (
     <Modal onClose={onClose}>
-      <h2>Sugerir colaboradores</h2>
-      <p className="muted small">Usuarios con etiquetas en común con este tablero (Dgraph).</p>
+      <h2>Colaboradores sugeridos</h2>
       <div className="chips" style={{ margin: '12px 0' }}>
         {[1, 2, 3].map((n) => (
           <button key={n} className={`chip ${minMatches === n ? 'active' : ''}`} onClick={() => setMinMatches(n)}>
-            ≥ {n} coincidencias
+            {n} tema{n > 1 ? 's' : ''} en común
           </button>
         ))}
       </div>
       <AsyncBlock
         res={res}
-        feature="Sugerencias de colaboradores"
+        feature="Colaboradores"
         skeleton={<SkeletonList count={4} />}
-        empty={<EmptyState title="Nadie coincide todavía" icon="🤝" />}
+        empty={<EmptyState title="Nadie coincide todavía" icon={Users} />}
       >
         {(users) => (
           <div>
@@ -35,14 +35,11 @@ function CollaboratorsModal({ boardId, onClose }) {
               <div key={u.user_id} className="user-row">
                 <Avatar name={u.username || u.user_id} />
                 <div>
-                  <strong>{u.username || u.user_id}</strong>
+                  <strong>{u.username || 'Usuario'}</strong>
                   <div className="muted small">
-                    {Array.isArray(u.matching_tags) ? u.matching_tags.join(', ') : `${u.matching_tags} etiquetas en común`}
+                    {Array.isArray(u.matching_tags) ? u.matching_tags.join(', ') : `${u.matching_tags} temas en común`}
                   </div>
                 </div>
-                <button className="btn small" disabled title="Próximamente">
-                  Invitar
-                </button>
               </div>
             ))}
           </div>
@@ -71,25 +68,19 @@ export default function BoardDetail() {
   return (
     <>
       <Link to="/boards" className="btn ghost small">
-        ← Tableros
+        <ArrowLeft size={16} aria-hidden="true" /> Tableros
       </Link>
       <div className="profile-header">
         <h1>{board?.title || board?.board_name || 'Tablero'}</h1>
         {board?.description && <p className="muted" style={{ maxWidth: 640, margin: 0 }}>{board.description}</p>}
         <div className="muted small">
-          {board?.author_id === DEMO_USER.id || board?.creator_id === DEMO_USER.id ? `de ${DEMO_USER.username}` : board?.author_id || board?.creator_id ? `de usuario ${board.author_id || board.creator_id}` : null}
+          {board?.author_id === DEMO_USER.id || board?.creator_id === DEMO_USER.id ? `de ${DEMO_USER.username}` : null}
           {board?.created_at && ` · ${formatDate(board.created_at)}`}
         </div>
-        {!board && <p className="muted small">No encontramos los datos de este tablero en tus tableros de MongoDB (ID {boardId}).</p>}
+        {!board && <p className="muted small">No encontramos este tablero.</p>}
         <div className="row" style={{ justifyContent: 'center' }}>
           <button className="btn dark" onClick={() => setCollab(true)}>
-            Sugerir colaboradores
-          </button>
-          <button className="btn" disabled title="Próximamente">
-            Seguir tablero
-          </button>
-          <button className="btn" disabled title="Próximamente">
-            Editar
+            Colaboradores
           </button>
         </div>
         {board?.tags?.length > 0 && (
@@ -103,18 +94,12 @@ export default function BoardDetail() {
         )}
       </div>
 
-      <Section title="Pines del tablero">
-        <EmptyState
-          title="Próximamente"
-          text="El backend no tiene un endpoint de “pines de un tablero” ni de “guardar pin en tablero”."
-          icon="📌"
-        />
-      </Section>
-
-      {tag && (
-        <Section title={`Ideas para este tablero`} subtitle={`Pines recientes con “${tag}”`} source="MongoDB">
-          <PinGrid res={ideas} feature="Ideas" emptyTitle="Sin ideas para esta etiqueta" />
+      {tag ? (
+        <Section title="Ideas para este tablero">
+          <PinGrid res={ideas} feature="Ideas" emptyTitle="Sin ideas para este tablero" />
         </Section>
+      ) : (
+        <EmptyState title="Aún no hay pines en este tablero" icon={Image} />
       )}
 
       {collab && <CollaboratorsModal boardId={boardId} onClose={() => setCollab(false)} />}

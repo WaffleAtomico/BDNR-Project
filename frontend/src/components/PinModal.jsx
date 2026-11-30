@@ -1,5 +1,6 @@
 import { createContext, useCallback, useContext, useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
+import { ChevronRight, ExternalLink } from 'lucide-react'
 import Modal from './Modal.jsx'
 import SmartImage from './SmartImage.jsx'
 import Avatar from './Avatar.jsx'
@@ -25,32 +26,19 @@ export function PinModalProvider({ children }) {
 
 function Breadcrumbs({ pinId, onNavigate }) {
   const res = useAsync(() => getPinHierarchy(pinId), [pinId])
+  const tags = res.data?.hierarchies?.[0]?.tags || []
+  if (!tags.length) return null
   return (
-    <AsyncBlock
-      res={res}
-      feature="Jerarquía de etiquetas (Dgraph)"
-      unavailable={<p className="muted small">🚧 Jerarquía no disponible: el backend no expone /dgraph/pins/{'{pin_id}'}/hierarchy.</p>}
-      skeleton={<div className="skeleton line" />}
-      isEmpty={(d) => !d?.hierarchies?.length}
-      empty={<p className="muted small">Sin jerarquía de etiquetas.</p>}
-    >
-      {(d) => (
-        <div className="stack tight">
-          {d.hierarchies.map((h, i) => (
-            <nav key={i} className="breadcrumbs" aria-label="Jerarquía">
-              {(h.tags || []).map((t, j) => (
-                <span key={t.tag_id}>
-                  {j > 0 && <span className="sep">›</span>}
-                  <Link to={`/explore?tag=${encodeURIComponent(t.name)}`} onClick={onNavigate}>
-                    {t.name}
-                  </Link>
-                </span>
-              ))}
-            </nav>
-          ))}
-        </div>
-      )}
-    </AsyncBlock>
+    <nav className="breadcrumbs" aria-label="Jerarquía">
+      {tags.map((t, j) => (
+        <span key={t.tag_id}>
+          {j > 0 && <ChevronRight className="sep" size={13} aria-hidden="true" />}
+          <Link to={`/explore?tag=${encodeURIComponent(t.name)}`} onClick={onNavigate}>
+            {t.name}
+          </Link>
+        </span>
+      ))}
+    </nav>
   )
 }
 
@@ -92,16 +80,16 @@ function Comments({ pinId }) {
         res={res}
         feature="Comentarios"
         skeleton={<SkeletonList count={3} />}
-        empty={<p className="muted small">Todavía no hay comentarios. ¡Sé el primero!</p>}
+        empty={<p className="muted small">Todavía no hay comentarios.</p>}
       >
         {(list) => (
           <ul className="comment-list">
             {list.map((c) => (
               <li key={c.comment_id}>
-                <Avatar name={c.user_id === DEMO_USER.id ? DEMO_USER.username : c.user_id} size={32} />
+                <Avatar name={c.user_id === DEMO_USER.id ? DEMO_USER.username : 'Usuario'} size={32} />
                 <div>
                   <div className="small">
-                    <strong>{c.user_id === DEMO_USER.id ? DEMO_USER.username : `usuario ${c.user_id}`}</strong>{' '}
+                    <strong>{c.user_id === DEMO_USER.id ? DEMO_USER.username : 'Usuario'}</strong>{' '}
                     <span className="muted">{formatDate(c.created_at)}</span>
                   </div>
                   <div>{c.text}</div>
@@ -113,7 +101,7 @@ function Comments({ pinId }) {
       </AsyncBlock>
       <form className="comment-form" onSubmit={submit}>
         <Avatar name={DEMO_USER.username} size={32} />
-        <input value={text} onChange={(e) => setText(e.target.value)} placeholder="Añade un comentario" maxLength={500} />
+        <input value={text} onChange={(e) => setText(e.target.value)} placeholder="Añade un comentario" maxLength={500} aria-label="Nuevo comentario" />
         <button className="btn primary" disabled={sending || !text.trim()}>
           {sending ? 'Enviando…' : 'Publicar'}
         </button>
@@ -132,6 +120,7 @@ function PinDetail({ initial, onClose }) {
 
   const fetched = full.data?.[0] ? normalizePin(full.data[0]) : null
   const pin = { ...initial, ...(fetched || {}), image: fetched?.image || initial.image }
+  const author = pin.authorId === DEMO_USER.id ? DEMO_USER.username : pin.authorName || 'Usuario'
 
   return (
     <Modal onClose={onClose} wide>
@@ -141,15 +130,9 @@ function PinDetail({ initial, onClose }) {
         </div>
         <div className="pin-detail-body">
           <div className="pin-actions">
-            <button className="btn" disabled title="Próximamente">
-              ♡ Me gusta
-            </button>
-            <button className="btn" disabled title="Próximamente: no hay endpoint para guardar en tablero">
-              Guardar en tablero
-            </button>
             {pin.image && (
               <a className="btn ghost" href={pin.image} target="_blank" rel="noreferrer">
-                Abrir imagen
+                Abrir imagen <ExternalLink size={15} aria-hidden="true" />
               </a>
             )}
           </div>
@@ -158,44 +141,31 @@ function PinDetail({ initial, onClose }) {
           ) : (
             <>
               <h1 className="pin-detail-title">{pin.title || 'Pin sin título'}</h1>
-              {full.error && <p className="form-error small">No se pudo cargar el detalle completo: {full.error.message}</p>}
-              {!full.loading && !fetched && !full.error && (
-                <p className="muted small">Este pin no existe en MongoDB (sólo datos parciales).</p>
-              )}
+              {full.error && <p className="form-error small">No se pudo cargar el detalle completo.</p>}
+              {!full.loading && !fetched && !full.error && <p className="muted small">Este pin no tiene información completa.</p>}
               {pin.description && <p className="pin-desc">{pin.description}</p>}
             </>
           )}
           <div className="author-row">
-            <Avatar name={pin.authorId === DEMO_USER.id ? DEMO_USER.username : pin.authorId || '?'} size={36} />
+            <Avatar name={author} size={36} />
             <div>
-              <div>
-                <strong>{pin.authorId === DEMO_USER.id ? DEMO_USER.username : pin.authorId ? `usuario ${pin.authorId}` : 'Autor desconocido'}</strong>
-              </div>
+              <strong>{author}</strong>
               <div className="muted small">{formatDate(pin.createdAt)}</div>
             </div>
-            <button className="btn" disabled title="Próximamente">
-              Seguir
-            </button>
           </div>
-          <div className="meta-label">Jerarquía</div>
           <Breadcrumbs pinId={id} onNavigate={onClose} />
           {pin.tags?.length > 0 && (
-            <>
-              <div className="meta-label">Etiquetas</div>
-              <div className="chips">
-                {pin.tags.map((t) => (
-                  <Link key={t} className="chip link" to={`/explore?tag=${encodeURIComponent(t)}`} onClick={onClose}>
-                    {t}
-                  </Link>
-                ))}
-              </div>
-            </>
+            <div className="chips">
+              {pin.tags.map((t) => (
+                <Link key={t} className="chip link" to={`/explore?tag=${encodeURIComponent(t)}`} onClick={onClose}>
+                  {t}
+                </Link>
+              ))}
+            </div>
           )}
-          <div className="muted small">ID: {id}</div>
           <Comments pinId={id} />
         </div>
       </div>
     </Modal>
   )
 }
-

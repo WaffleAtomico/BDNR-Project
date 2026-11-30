@@ -5,6 +5,7 @@ Lo llama populate.py (populate_mongodb).
 """
 import csv
 import json
+import os
 import random
 import uuid
 from datetime import datetime, timedelta
@@ -12,6 +13,8 @@ from pathlib import Path
 
 import requests
 
+from app.lib.config import settings
+from app.lib.con_mdb import mdb_conn
 from app.logger.logger import Logger
 
 logger = Logger()
@@ -20,7 +23,7 @@ logger = Logger()
 # y debe guardarse en backend/app/populate/data/.
 POSTS_CSV_PATH = Path(__file__).resolve().parent / "data" / "Pinterest-posts.csv"
 
-MONGODB_BASE_URL = "http://localhost:8001/mongodb"
+MONGODB_BASE_URL = f"{os.getenv('BACKEND_URL', 'http://localhost:8001')}/mongodb"
 
 LOREM_IPSUM = [
     "Lorem ipsum dolor sit amet, consectetur adipiscing elit.",
@@ -99,6 +102,11 @@ def build_comments(pins):
 
 
 def populate_mongodb():
+    db = mdb_conn.execute_query(settings.MONGO_DB)
+    if db["pins"].count_documents({}) > 0:
+        logger.warning("MongoDB ya tiene pins. No se carga nada para no duplicar.")
+        return
+
     pins = read_pins()
 
     for pin in pins:

@@ -1,6 +1,7 @@
 import PinCard from './PinCard.jsx'
 import { AsyncBlock, EmptyState, SkeletonGrid } from './States.jsx'
 import { normalizePins } from '../lib/normalize.js'
+import { Image } from 'lucide-react'
 
 export function Masonry({ pins, metaFor }) {
   return (
@@ -19,7 +20,7 @@ export default function PinGrid({ res, feature, emptyTitle, emptyText, metaFor, 
       res={res}
       feature={feature}
       skeleton={<SkeletonGrid count={skeletonCount} />}
-      empty={<EmptyState title={emptyTitle || 'No hay pines'} text={emptyText} icon="📌" />}
+      empty={<EmptyState title={emptyTitle || 'No hay pines'} text={emptyText} icon={Image} />}
     >
       {(data) => <Masonry pins={normalizePins(data)} metaFor={metaFor} />}
     </AsyncBlock>
