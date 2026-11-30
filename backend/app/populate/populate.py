@@ -8,6 +8,7 @@ Ejecutar desde la carpeta backend:
     python -m app.populate.populate
 """
 from app.populate.mongo_populate import populate_mongodb
+from app.populate.populate_dgraph import populate_dgraph
 from app.populate.populateCass import populate as populate_cassandra
 
 # TODO: Add explanation about how to populate each database and what kind of data will be inserted.
@@ -37,6 +38,7 @@ un autor al azar entre los autores de pins y una fecha posterior a la del pin.
 def main():
     print(populate_cassandra())
     populate_mongodb()
+    populate_dgraph()
 
 
 if __name__ == "__main__":
@@ -44,6 +46,7 @@ if __name__ == "__main__":
 
 """
 Dgraph:
-
-
+Lee Pinterest-posts.csv y arma usuarios, pins, tags, boards y sus relaciones.
+Si Dgraph ya tiene datos no recarga nada; para empezar de cero usa
+DELETE /dgraph/data. La lógica está en populate_dgraph.py.
 """
