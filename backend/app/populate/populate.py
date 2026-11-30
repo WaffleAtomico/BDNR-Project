@@ -8,12 +8,14 @@ Ejecutar desde la carpeta backend:
     python -m app.populate.populate
 """
 from app.populate.mongo_populate import populate_mongodb
+from app.populate.populateCass import populate as populate_cassandra
 
 # TODO: Add explanation about how to populate each database and what kind of data will be inserted.
 """
 Cassandra:
-
-
+Lee Pinterest-profiles.csv y Pinterest-posts.csv. Si una tabla ya tiene datos
+no la vuelve a cargar. Las tablas de actividad no vienen en el csv, así que se
+generan valores aleatorios para ellas.
 """
 
 """
@@ -33,6 +35,7 @@ un autor al azar entre los autores de pins y una fecha posterior a la del pin.
 
 
 def main():
+    print(populate_cassandra())
     populate_mongodb()
 
 

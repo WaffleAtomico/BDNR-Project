@@ -4,13 +4,14 @@ Connection to R2 (Amazon S3-compatible storage) for image uploads.
 
 Credits on https://www.youtube.com/watch?v=QApVxe_JJhA
 """
-import boto3
-from app.logger.Logger import Logger
-from fastapi import UploadFile, HTTPException
-from app.lib.config import settings
+import uuid
 from datetime import datetime
 from functools import wraps
-import uuid
+
+import boto3
+from app.lib.config import settings
+from app.logger.logger import Logger
+from fastapi import HTTPException, UploadFile
 
 log = Logger()
 

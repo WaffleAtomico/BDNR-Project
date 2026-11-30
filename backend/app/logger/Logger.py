@@ -1,5 +1,6 @@
-from app.logger.const import CRITICAL, ERROR, INFO, DEBUG, WARNING
+from app.logger.const import CRITICAL, DEBUG, ERROR, INFO, WARNING
 from app.utils.get_current_time import TimeUtils
+
 
 class Logger:
     def info(self, message):
