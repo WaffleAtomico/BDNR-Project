@@ -12,7 +12,7 @@ from pathlib import Path
 
 import requests
 
-from app.logger.Logger import Logger
+from app.logger.logger import Logger
 
 logger = Logger()
 
