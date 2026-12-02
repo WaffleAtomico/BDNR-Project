@@ -54,6 +54,24 @@ Para levantar todo el entorno de desarrollo, asegúrate de tener Docker y Docker
    http://localhost:8001/docs#/
    ```
 
+## Subida de imágenes a R2
+
+En la pantalla **Crear pin** (`/upload`) puedes arrastrar o elegir una imagen de tu computadora. Al publicar, el frontend la envía al backend, este la sube a Cloudflare R2 y guarda en Mongo la URL resultante. También puedes reutilizar o borrar imágenes ya subidas desde la misma pantalla.
+
+Variables necesarias en `backend/app/.env` (además de las credenciales de R2 que ya existen):
+
+```env
+R2_PUBLIC_URL=https://pub-xxxxxxxx.r2.dev
+```
+
+`R2_PUBLIC_URL` es opcional. Si el bucket no es público, se devuelve una URL firmada válida por 7 días, por lo que los pines creados así dejarán de mostrar la imagen después de ese tiempo. Para enlaces permanentes, habilita el acceso público del bucket (o un dominio propio) y define `R2_PUBLIC_URL`.
+
+Endpoints disponibles:
+
+- `POST /r2/upload` — sube una imagen (`multipart/form-data`, campo `file`).
+- `GET /r2/images` — lista las imágenes subidas.
+- `DELETE /r2/images/{key}` — borra una imagen.
+
 
 ## Cómo modificar los archivos (Modo Desarrollo)
 

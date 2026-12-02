@@ -2,6 +2,7 @@ import uvicorn
 from app.api.cassandra_router import router as cassandra_router
 from app.api.dgraph_router import router as dgraph_router
 from app.api.mongodb_router import router as mongodb_router
+from app.api.r2_router import router as r2_router
 from app.lib.con_cass import cass_conn
 from app.lib.con_dgh import dgh_conn
 from app.lib.con_mdb import mdb_conn
@@ -18,6 +19,7 @@ log = Logger()
 app.include_router(mongodb_router)
 app.include_router(cassandra_router)
 app.include_router(dgraph_router)
+app.include_router(r2_router)
 
 @app.get("/")
 async def root():
