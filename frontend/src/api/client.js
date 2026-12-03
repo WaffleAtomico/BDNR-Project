@@ -137,6 +137,9 @@ export const uploadImage = (file, folder = 'images') => {
   form.append('file', file)
   return request('POST', '/r2/upload', { form, params: { folder } })
 }
+export const getUploadedImages = (limit = 12) => get('/r2/images', { limit }).then(unwrap)
+export const deleteUploadedImage = (key) =>
+  request('DELETE', `/r2/images/${key.split('/').map(enc).join('/')}`)
 
 // Registro de eventos "fire and forget": nunca rompe la UI
 export function track(event_type, target_type, target_id, metadata = {}) {
