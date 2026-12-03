@@ -32,7 +32,7 @@ async def health_check():
     try:
         mdb_conn.client.admin.command('ping')
     except Exception as e:
-        mdb_status = f"Disconnected or Error: {str(e)}"
+        mdb_status = f"Disconnected or Error: {e!s}"
     log.info(f"MongoDB Health Check: {mdb_status}")
 
     # Check Cassandra
@@ -40,7 +40,7 @@ async def health_check():
     try:
         cass_conn.session.execute("SELECT now() FROM system.local")
     except Exception as e:
-        cass_status = f"Disconnected or Error: {str(e)}"
+        cass_status = f"Disconnected or Error: {e!s}"
     log.info(f"Cassandra Health Check: {cass_status}")
 
     # Check Dgraph
@@ -54,7 +54,7 @@ async def health_check():
         )
         dgh_conn.execute_query(health_query)
     except Exception as e:
-        dgh_status = f"Disconnected or Error: {str(e)}"
+        dgh_status = f"Disconnected or Error: {e!s}"
     log.info(f"Dgraph Health Check: {dgh_status}")
 
     r2_status = "OK"
@@ -64,7 +64,7 @@ async def health_check():
         else:
             r2_status = "Not Initialized"
     except Exception as e:
-        r2_status = f"Disconnected or Error: {str(e)}"
+        r2_status = f"Disconnected or Error: {e!s}"
     log.info(f"R2 Health Check: {r2_status}")
 
     return {

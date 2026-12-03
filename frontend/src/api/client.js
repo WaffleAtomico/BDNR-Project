@@ -116,12 +116,21 @@ export const getBoardEvents = (userId, eventType, limit = 50) =>
   get(`/cassandra/board-events/${enc(userId)}/${enc(eventType)}`, { limit }).then(unwrap)
 export const getCategoryInteractions = (userId, limit = 50) =>
   get(`/cassandra/category-interactions/${enc(userId)}`, { limit }).then(unwrap)
+export const getPinReactions = (pinId, userId = DEMO_USER.id) =>
+  get(`/cassandra/pins/${enc(pinId)}/reactions`, { user_id: userId }).then(unwrap)
+export const setPinReaction = (pinId, userId, patch) =>
+  post(`/cassandra/pins/${enc(pinId)}/reactions`, { user_id: userId, ...patch }).then(unwrap)
+export const getUserReactions = (userId, kind = 'liked', limit = 20) =>
+  get(`/cassandra/users/${enc(userId)}/reactions`, { kind, limit }).then(unwrap)
 
 // ---------- Dgraph ----------
 export const getRecommendedPins = (userId, limit = 20) => get(`/dgraph/users/${enc(userId)}/recommended-pins`, { limit })
 export const getRelatedTags = (tagId, limit = 10) => get(`/dgraph/tags/${enc(tagId)}/related-tags`, { limit })
 export const getRecommendedBoards = (userId, limit = 10) => get(`/dgraph/users/${enc(userId)}/recommended-boards`, { limit })
 export const getUserNetwork = (userId) => get(`/dgraph/users/${enc(userId)}/network`)
+export const followUser = (userId, targetId) => post(`/dgraph/users/${enc(userId)}/follows/${enc(targetId)}`)
+export const unfollowUser = (userId, targetId) =>
+  request('DELETE', `/dgraph/users/${enc(userId)}/follows/${enc(targetId)}`)
 export const getSuggestedUsers = (userId, { min_shared_tags = 3, limit = 10 } = {}) =>
   get(`/dgraph/users/${enc(userId)}/suggested-users`, { min_shared_tags, limit })
 export const getPinHierarchy = (pinId) => get(`/dgraph/pins/${enc(pinId)}/hierarchy`)

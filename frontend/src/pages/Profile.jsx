@@ -1,19 +1,57 @@
 import { useState } from 'react'
 import { Link } from 'react-router-dom'
-import { FolderOpen, Tag, UserPlus, Users } from 'lucide-react'
+import { Bookmark, FolderOpen, Heart, Tag, UserPlus, Users } from 'lucide-react'
 import Section from '../components/Section.jsx'
 import BoardCard from '../components/BoardCard.jsx'
 import Avatar from '../components/Avatar.jsx'
+import PinGrid from '../components/PinGrid.jsx'
 import { AsyncBlock, EmptyState, SkeletonList } from '../components/States.jsx'
 import { useAsync } from '../lib/useAsync.js'
-import { DEMO_USER, getSuggestedUsers, getUserBoards, getUserNetwork, getUserTopTags } from '../api/client.js'
+import {
+  DEMO_USER,
+  followUser,
+  getPinsByIds,
+  getSuggestedUsers,
+  getUserBoards,
+  getUserNetwork,
+  getUserReactions,
+  getUserTopTags,
+  unfollowUser,
+} from '../api/client.js'
 
 const TABS = [
   ['boards', 'Tableros'],
+  ['liked', 'Me gusta'],
+  ['saved', 'Guardados'],
   ['interests', 'Intereses'],
   ['network', 'Red'],
   ['suggested', 'Sugeridos'],
 ]
+
+function FollowButton({ userId, following, onDone }) {
+  const [busy, setBusy] = useState(false)
+  const [error, setError] = useState(false)
+  async function toggle() {
+    setBusy(true)
+    setError(false)
+    try {
+      await (following ? unfollowUser(DEMO_USER.id, userId) : followUser(DEMO_USER.id, userId))
+      onDone?.()
+    } catch {
+      setError(true)
+    } finally {
+      setBusy(false)
+    }
+  }
+  return (
+    <>
+      <button className="btn small" onClick={toggle} disabled={busy}>
+        {busy ? '…' : following ? 'Dejar de seguir' : 'Seguir'}
+      </button>
+      {error && <span className="badge bad">No se pudo</span>}
+    </>
+  )
+}
 
 function UserList({ users, right }) {
   return (
@@ -43,7 +81,12 @@ function NetworkTab({ network }) {
         {(d) => (
           <UserList
             users={d.following}
-            right={(u) => (u.follows_back ? <span className="badge ok">Te sigue</span> : <span className="badge">Siguiendo</span>)}
+            right={(u) => (
+              <div className="chips">
+                {u.follows_back ? <span className="badge ok">Te sigue</span> : null}
+                <FollowButton userId={u.user_id} following onDone={network.reload} />
+              </div>
+            )}
           />
         )}
       </AsyncBlock>
@@ -58,6 +101,7 @@ function SuggestedTab() {
     <Section
       title="Personas con tus intereses"
       actions={
+        // TODO: CREAR QUERY PARA OBTENER RELACIONES Y POBLAR ESTOS CAMPOS 
         <div className="chips">
           {[1, 3, 5].map((n) => (
             <button key={n} className={`chip ${minShared === n ? 'active' : ''}`} onClick={() => setMinShared(n)}>
@@ -69,9 +113,37 @@ function SuggestedTab() {
     >
       <AsyncBlock res={res} feature="Usuarios sugeridos" empty={<EmptyState title="Sin sugerencias" icon={UserPlus} />}>
         {(users) => (
-          <UserList users={users} right={(u) => <span className="badge">{u.shared_tags_count} en común</span>} />
+          <UserList
+            users={users}
+            right={(u) => (
+              <div className="chips">
+                <span className="badge">{u.shared_tags_count} en común</span>
+                <FollowButton userId={u.user_id} onDone={res.reload} />
+              </div>
+            )}
+          />
         )}
       </AsyncBlock>
+    </Section>
+  )
+}
+
+function ReactionTab({ kind, title, emptyTitle, icon }) {
+  const res = useAsync(async () => {
+    const rows = await getUserReactions(DEMO_USER.id, kind, 20)
+    if (!rows.length) return []
+    return getPinsByIds(rows.map((r) => r.pin_id))
+  }, [kind])
+  return (
+    <Section title={title}>
+      <PinGrid
+        res={res}
+        feature={title}
+        emptyTitle={emptyTitle}
+        emptyText="Los pines que marques con me gusta o guardes aparecerán aquí."
+        skeletonCount={8}
+        emptyIcon={icon}
+      />
     </Section>
   )
 }
@@ -117,6 +189,8 @@ export default function Profile() {
           </AsyncBlock>
         </Section>
       )}
+      {tab === 'liked' && <ReactionTab kind="liked" title="Me gusta" emptyTitle="Sin me gusta" icon={Heart} />}
+      {tab === 'saved' && <ReactionTab kind="saved" title="Guardados" emptyTitle="Sin guardados" icon={Bookmark} />}
       {tab === 'interests' && (
         <Section title="Intereses principales">
           <AsyncBlock res={tags} feature="Intereses" skeleton={<SkeletonList count={2} />} empty={<EmptyState title="Sin intereses" icon={Tag} />}>

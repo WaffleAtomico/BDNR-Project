@@ -22,12 +22,13 @@ from app.models.cassandra_models import (
     InteractionActivityCreate,
     PostCreate,
     ProfileCreate,
+    ReactionUpdate,
     SearchEventCreate,
     UserActivityCreate,
     UserEventByTypeCreate,
     UserSearchHistoryCreate,
 )
-from app.populate.cassandra_schema import TABLES, apply_schema
+from app.populate.cassandra_schema import REACTIONS_BY_USER, TABLES, apply_schema
 from fastapi import APIRouter, HTTPException, Query
 
 router = APIRouter(prefix="/cassandra", tags=["Cassandra"])
@@ -261,6 +262,116 @@ async def get_user_posts(
             f"SELECT * FROM posts_by_user WHERE user_id = ? LIMIT {int(limit)}", [user_id]
         )
         return CassandraResponse(data=rows, count=len(rows))
+    except Exception as exc:
+        raise HTTPException(status_code=400, detail=str(exc))
+
+
+# ---------------------------------------------------------------------------
+# Likes / saves de un pin
+# ---------------------------------------------------------------------------
+
+_reactions_by_user_ready = False
+
+
+def _ensure_reactions_by_user() -> None:
+    """Crea la tabla si el schema no se volvió a inicializar tras este cambio."""
+    global _reactions_by_user_ready
+    if not _reactions_by_user_ready:
+        cass_conn.session.execute(REACTIONS_BY_USER)
+        _reactions_by_user_ready = True
+
+
+# shortcut: se lee la partición completa del pin para contar; con millones de
+# interacciones por pin habría que llevar contadores aparte.
+def _reaction_summary(pin_id: str, user_id: str | None) -> dict:
+    rows = cass_conn.execute_query(
+        "SELECT user_id, liked, saved FROM reactions_by_pin WHERE pin_id = ?", [pin_id]
+    )
+    mine = next((row for row in rows if row["user_id"] == user_id), None)
+    return {
+        "pin_id": pin_id,
+        "likes": sum(1 for row in rows if row["liked"]),
+        "saves": sum(1 for row in rows if row["saved"]),
+        "liked": bool(mine and mine["liked"]),
+        "saved": bool(mine and mine["saved"]),
+    }
+
+
+@router.get("/pins/{pin_id}/reactions", response_model=CassandraResponse)
+async def get_pin_reactions(pin_id: str, user_id: str | None = None):
+    try:
+        return CassandraResponse(data=_reaction_summary(pin_id, user_id))
+    except Exception as exc:
+        raise HTTPException(status_code=400, detail=str(exc))
+
+
+@router.post("/pins/{pin_id}/reactions", response_model=CassandraResponse)
+async def set_pin_reaction(pin_id: str, reaction: ReactionUpdate):
+    try:
+        current = _reaction_summary(pin_id, reaction.user_id)
+        liked = current["liked"] if reaction.liked is None else reaction.liked
+        saved = current["saved"] if reaction.saved is None else reaction.saved
+        updated_at = _utc()
+        _ensure_reactions_by_user()
+
+        cass_conn.insert_row(
+            "reactions_by_pin",
+            {
+                "pin_id": pin_id,
+                "user_id": reaction.user_id,
+                "liked": liked,
+                "saved": saved,
+                "updated_at": updated_at,
+            },
+        )
+        cass_conn.insert_row(
+            "reactions_by_user",
+            {
+                "user_id": reaction.user_id,
+                "updated_at": updated_at,
+                "pin_id": pin_id,
+                "liked": liked,
+                "saved": saved,
+            },
+        )
+
+        # Se registra el evento (flujo de recomendación) solo cuando cambia.
+        for changed, event_type in (
+            (liked != current["liked"], "like" if liked else "unlike"),
+            (saved != current["saved"], "save" if saved else "unsave"),
+        ):
+            if changed:
+                await create_event(
+                    EventCreate(
+                        user_id=reaction.user_id,
+                        event_type=event_type,
+                        target_type="post",
+                        target_id=pin_id,
+                    )
+                )
+
+        return CassandraResponse(message="Reacción guardada", data=_reaction_summary(pin_id, reaction.user_id))
+    except Exception as exc:
+        raise HTTPException(status_code=400, detail=str(exc))
+
+
+@router.get("/users/{user_id}/reactions", response_model=CassandraResponse)
+async def get_user_reactions(
+    user_id: str,
+    kind: str = Query("liked", pattern="^(liked|saved)$"),
+    limit: int = Query(default=20, ge=1, le=100),
+):
+    """Pins a los que el usuario dio me gusta o guardó (los más recientes primero)."""
+    try:
+        _ensure_reactions_by_user()
+        rows = cass_conn.execute_query(
+            "SELECT pin_id, liked, saved, updated_at FROM reactions_by_user WHERE user_id = ?",
+            [user_id],
+        )
+        matches = [row for row in rows if row[kind]]
+        matches.sort(key=lambda row: row["updated_at"].timestamp() if row["updated_at"] else 0, reverse=True)
+        matches = matches[:limit]
+        return CassandraResponse(data=matches, count=len(matches))
     except Exception as exc:
         raise HTTPException(status_code=400, detail=str(exc))
 

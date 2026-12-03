@@ -98,6 +98,18 @@ h1, h2, h3 { margin: 0; }
 .pin-title { font-weight: 600; font-size: 0.9rem; margin-top: 8px; padding: 0 4px; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
 .pin-card .chips { padding: 0 4px; }
 
+/* ---------- Likes / saves ---------- */
+.reactions { display: flex; align-items: center; gap: 2px; padding: 6px 4px 0; }
+.reactions.compact { padding: 4px 4px 0; }
+.reaction {
+  display: inline-flex; align-items: center; gap: 4px; border: 0; border-radius: 16px;
+  background: transparent; color: var(--muted); font: inherit; font-size: 0.8rem;
+  font-weight: 600; padding: 4px 8px; cursor: pointer;
+}
+.reaction:hover:not(:disabled) { background: var(--soft); }
+.reaction.active { color: var(--red); }
+.reaction:disabled { opacity: 0.5; cursor: default; }
+
 /* ---------- Images ---------- */
 .smart-img { position: relative; width: 100%; overflow: hidden; background: var(--soft); }
 .smart-img.rounded { border-radius: var(--radius); }

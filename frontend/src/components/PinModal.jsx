@@ -4,6 +4,7 @@ import { ChevronRight, ExternalLink } from 'lucide-react'
 import Modal from './Modal.jsx'
 import SmartImage from './SmartImage.jsx'
 import Avatar from './Avatar.jsx'
+import ReactionButtons from './ReactionButtons.jsx'
 import { AsyncBlock, SkeletonList } from './States.jsx'
 import { useAsync } from '../lib/useAsync.js'
 import { normalizePin, formatDate, newId } from '../lib/normalize.js'
@@ -130,6 +131,7 @@ function PinDetail({ initial, onClose }) {
         </div>
         <div className="pin-detail-body">
           <div className="pin-actions">
+            <ReactionButtons pinId={id} />
             {pin.image && (
               <a className="btn ghost" href={pin.image} target="_blank" rel="noreferrer">
                 Abrir imagen <ExternalLink size={15} aria-hidden="true" />

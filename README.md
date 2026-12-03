@@ -92,3 +92,16 @@ Este proyecto utiliza **Bind Mounts** (volúmenes de mapeo). Esto significa que 
 - **Backend:** Python (FastAPI).
 - **Frontend:** Node.js (React).
 - **Interfaz de dgraph:** Ratel (para Dgraph).
+
+## Dgraph: persistencia, whitelist y populate
+
+Siguiendo el [compose oficial de Dgraph](https://raw.githubusercontent.com/dgraph-io/dgraph/master/contrib/config/docker/docker-compose.yml):
+
+- **Persistencia:** `dgraph-zero` y `dgraph` montan un volumen en `/dgraph`. Sin ese volumen, cada `docker compose up` recrea los contenedores con la base vacía: el schema desaparece y consultas como `orderdesc: rating` fallan con `500 Cannot sort by unknown attribute rating`.
+- **Whitelist:** las operaciones admin (`alter` de schema, `drop data`) solo se aceptan desde loopback o desde las IPs de `--security whitelist`. El compose usa `10.0.0.0/8,172.16.0.0/12,192.168.0.0/16,127.0.0.1`; `192.168.0.0/16` cubre la IP con la que Docker Desktop ve al host. Sin ella, Ratel o `curl` desde el host reciben `unauthorized ip address`.
+- **Cargar datos:** desde la raíz del repo,
+  ```bash
+  docker exec -e BACKEND_URL=http://localhost:8000 backend_api \
+    python -c "from app.populate.populate_dgraph import populate_dgraph; populate_dgraph()"
+  ```
+  El populate aplica el schema y no duplica si ya hay datos. Para empezar de cero: `curl -X DELETE http://localhost:8001/dgraph/data` y volver a ejecutarlo.

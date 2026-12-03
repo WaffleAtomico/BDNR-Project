@@ -34,7 +34,7 @@ export default function Discover() {
         title="Fuera de tus temas habituales"
         actions={
           <div className="chips">
-            {[2, 3, 4].map((h) => (
+            {[3, 4].map((h) => (
               <button key={h} className={`chip ${minHops === h ? 'active' : ''}`} onClick={() => setMinHops(h)}>
                 {h} saltos
               </button>

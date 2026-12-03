@@ -1,5 +1,4 @@
 from datetime import datetime
-from typing import List
 
 from pydantic import BaseModel
 
@@ -9,7 +8,7 @@ class Pin(BaseModel):
     title: str
     description: str
     url: str
-    tags: List[str]
+    tags: list[str]
     author_id: str
     created_at: datetime
     size_bytes: int = 0
@@ -20,7 +19,7 @@ class Board(BaseModel):
     board_id: str
     title: str
     description: str
-    tags: List[str]
+    tags: list[str]
     author_id: str
     created_at: datetime
 

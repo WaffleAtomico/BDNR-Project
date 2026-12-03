@@ -14,13 +14,13 @@ export function Masonry({ pins, metaFor }) {
 }
 
 // res: resultado de useAsync. Se normaliza automáticamente.
-export default function PinGrid({ res, feature, emptyTitle, emptyText, metaFor, skeletonCount = 10 }) {
+export default function PinGrid({ res, feature, emptyTitle, emptyText, emptyIcon, metaFor, skeletonCount = 10 }) {
   return (
     <AsyncBlock
       res={res}
       feature={feature}
       skeleton={<SkeletonGrid count={skeletonCount} />}
-      empty={<EmptyState title={emptyTitle || 'No hay pines'} text={emptyText} icon={Image} />}
+      empty={<EmptyState title={emptyTitle || 'No hay pines'} text={emptyText} icon={emptyIcon || Image} />}
     >
       {(data) => <Masonry pins={normalizePins(data)} metaFor={metaFor} />}
     </AsyncBlock>

@@ -1,4 +1,5 @@
 import SmartImage from './SmartImage.jsx'
+import ReactionButtons from './ReactionButtons.jsx'
 import { ratioFor } from '../lib/normalize.js'
 import { usePinModal } from './PinModal.jsx'
 
@@ -22,6 +23,7 @@ export default function PinCard({ pin, meta }) {
           {pin.title}
         </div>
       )}
+      <ReactionButtons pinId={pin.id} compact />
       {pin.tags?.length > 0 && (
         <div className="chips small">
           {pin.tags.slice(0, 2).map((t) => (
