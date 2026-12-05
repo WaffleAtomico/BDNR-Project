@@ -76,69 +76,56 @@ const unwrap = (r) => (r && typeof r === 'object' && 'success' in r && 'data' in
 const enc = encodeURIComponent
 
 // ---------- General ----------
-export const getRoot = () => get('/')
-export const getHealth = () => get('/health')
-export const getOpenApi = () => get('/openapi.json')
+export const getRoot = ()     => get('/')
+export const getHealth = ()   => get('/health')
+export const getOpenApi = ()  => get('/openapi.json')
 
 // ---------- MongoDB ----------
-export const createPin = (pin) => post('/mongodb/pins', pin)
-export const createBoard = (board) => post('/mongodb/boards', board)
-export const createComment = (comment) => post('/mongodb/comments', comment)
-export const getPinsByIds = (ids) => get('/mongodb/pins/by-ids', { pin_ids: ids.slice(0, 20) })
-export const getTopSavedPins = () => get('/mongodb/pins/top-saved')
-export const getLargestPins = () => get('/mongodb/pins/largest')
-export const getPinsByTag = (tag) => get('/mongodb/pins/by-tag', { tag })
-export const getRecentPins = () => get('/mongodb/pins/recent')
-export const getPinComments = (pinId) => get(`/mongodb/pins/${enc(pinId)}/comments`)
-export const getUserTopTags = (userId) => get(`/mongodb/users/${enc(userId)}/top-tags`)
-export const getUserBoards = (userId) => get(`/mongodb/users/${enc(userId)}/boards`)
+export const createPin = (pin)          => post('/mongodb/pins', pin)
+export const createBoard = (board)      => post('/mongodb/boards', board)
+export const createComment = (comment)  => post('/mongodb/comments', comment)
+export const getPinsByIds = (ids)       => get('/mongodb/pins/by-ids', { pin_ids: ids.slice(0, 20) })
+export const getTopSavedPins = ()       => get('/mongodb/pins/top-saved')
+export const getLargestPins = ()        => get('/mongodb/pins/largest')
+export const getPinsByTag = (tag)       => get('/mongodb/pins/by-tag', { tag })
+export const getRecentPins = ()         => get('/mongodb/pins/recent')
+export const getPinComments = (pinId)   => get(`/mongodb/pins/${enc(pinId)}/comments`)
+export const getUserTopTags = (userId)  => get(`/mongodb/users/${enc(userId)}/top-tags`)
+export const getUserBoards = (userId)   => get(`/mongodb/users/${enc(userId)}/boards`)
 
 // ---------- Cassandra ----------
-export const getCassandraHealth = () => get('/cassandra/health')
-export const getCassandraTables = () => get('/cassandra/tables').then(unwrap)
-export const getCassandraRows = (table, limit = 50) => get(`/cassandra/rows/${enc(table)}`, { limit }).then(unwrap)
-export const trackEvent = (event) => post('/cassandra/events', event).then(unwrap)
-export const getUserEvents = (userId, { limit = 50, event_type } = {}) =>
-  get(`/cassandra/events/${enc(userId)}`, { limit, event_type }).then(unwrap)
-export const logSearch = (userId, query) => post('/cassandra/searches', { user_id: userId, query }).then(unwrap)
-export const getCassandraProfile = (profileId) => get(`/cassandra/profiles/${enc(profileId)}`).then(unwrap)
-export const getCassandraPost = (postId) => get(`/cassandra/posts/${enc(postId)}`).then(unwrap)
-export const getCassandraPostsByUser = (userId, limit = 50) =>
-  get(`/cassandra/posts/user/${enc(userId)}`, { limit }).then(unwrap)
+export const getCassandraHealth = ()                                    => get('/cassandra/health')
+export const getCassandraTables = ()                                    => get('/cassandra/tables').then(unwrap)
+export const getCassandraRows = (table, limit = 50)                     => get(`/cassandra/rows/${enc(table)}`, { limit }).then(unwrap)
+export const trackEvent = (event)                                       => post('/cassandra/events', event).then(unwrap)
+export const getUserEvents = (userId, { limit = 50, event_type } = {})  => get(`/cassandra/events/${enc(userId)}`, { limit, event_type }).then(unwrap) //Unused
+export const logSearch = (userId, query)                                => post('/cassandra/searches', { user_id: userId, query }).then(unwrap)
+export const getCassandraProfile = (profileId)                          => get(`/cassandra/profiles/${enc(profileId)}`).then(unwrap) //Unused
+export const getCassandraPost = (postId)                                => get(`/cassandra/posts/${enc(postId)}`).then(unwrap) //unused
+export const getCassandraPostsByUser = (userId, limit = 50)             => get(`/cassandra/posts/user/${enc(userId)}`, { limit }).then(unwrap) //unused
 // Tablas de actividad (sólo pantalla de administración / analítica)
-export const getUserEventsByType = (userId, eventType, limit = 50) =>
-  get(`/cassandra/user-events-by-type/${enc(userId)}/${enc(eventType)}`, { limit }).then(unwrap)
-export const getSearchHistory = (userId, limit = 50) => get(`/cassandra/search-history/${enc(userId)}`, { limit }).then(unwrap)
-export const getInteractionActivity = (creatorId, limit = 50) =>
-  get(`/cassandra/interaction-activity/${enc(creatorId)}`, { limit }).then(unwrap)
-export const getUserActivity = (userId, limit = 50) => get(`/cassandra/user-activity/${enc(userId)}`, { limit }).then(unwrap)
-export const getBoardEvents = (userId, eventType, limit = 50) =>
-  get(`/cassandra/board-events/${enc(userId)}/${enc(eventType)}`, { limit }).then(unwrap)
-export const getCategoryInteractions = (userId, limit = 50) =>
-  get(`/cassandra/category-interactions/${enc(userId)}`, { limit }).then(unwrap)
-export const getPinReactions = (pinId, userId = DEMO_USER.id) =>
-  get(`/cassandra/pins/${enc(pinId)}/reactions`, { user_id: userId }).then(unwrap)
-export const setPinReaction = (pinId, userId, patch) =>
-  post(`/cassandra/pins/${enc(pinId)}/reactions`, { user_id: userId, ...patch }).then(unwrap)
-export const getUserReactions = (userId, kind = 'liked', limit = 20) =>
-  get(`/cassandra/users/${enc(userId)}/reactions`, { kind, limit }).then(unwrap)
+export const getUserEventsByType = (userId, eventType, limit = 50)      => get(`/cassandra/user-events-by-type/${enc(userId)}/${enc(eventType)}`, { limit }).then(unwrap) //Unused
+export const getSearchHistory = (userId, limit = 50)                    => get(`/cassandra/search-history/${enc(userId)}`, { limit }).then(unwrap) //Unused
+export const getInteractionActivity = (creatorId, limit = 50)           => get(`/cassandra/interaction-activity/${enc(creatorId)}`, { limit }).then(unwrap) //Unused
+export const getUserActivity = (userId, limit = 50)                     => get(`/cassandra/user-activity/${enc(userId)}`, { limit }).then(unwrap) //Unused
+export const getBoardEvents = (userId, eventType, limit = 50)           => get(`/cassandra/board-events/${enc(userId)}/${enc(eventType)}`, { limit }).then(unwrap) //Unused
+export const getCategoryInteractions = (userId, limit = 50)             => get(`/cassandra/category-interactions/${enc(userId)}`, { limit }).then(unwrap) //Unused
+export const getPinReactions = (pinId, userId = DEMO_USER.id)           => get(`/cassandra/pins/${enc(pinId)}/reactions`, { user_id: userId }).then(unwrap)
+export const setPinReaction = (pinId, userId, patch)                    => post(`/cassandra/pins/${enc(pinId)}/reactions`, { user_id: userId, ...patch }).then(unwrap)
+export const getUserReactions = (userId, kind = 'liked', limit = 20)    => get(`/cassandra/users/${enc(userId)}/reactions`, { kind, limit }).then(unwrap)
 
 // ---------- Dgraph ----------
-export const getRecommendedPins = (userId, limit = 20) => get(`/dgraph/users/${enc(userId)}/recommended-pins`, { limit })
-export const getRelatedTags = (tagId, limit = 10) => get(`/dgraph/tags/${enc(tagId)}/related-tags`, { limit })
-export const getRecommendedBoards = (userId, limit = 10) => get(`/dgraph/users/${enc(userId)}/recommended-boards`, { limit })
-export const getUserNetwork = (userId) => get(`/dgraph/users/${enc(userId)}/network`)
-export const followUser = (userId, targetId) => post(`/dgraph/users/${enc(userId)}/follows/${enc(targetId)}`)
-export const unfollowUser = (userId, targetId) =>
-  request('DELETE', `/dgraph/users/${enc(userId)}/follows/${enc(targetId)}`)
-export const getSuggestedUsers = (userId, { min_shared_tags = 3, limit = 10 } = {}) =>
-  get(`/dgraph/users/${enc(userId)}/suggested-users`, { min_shared_tags, limit })
-export const getPinHierarchy = (pinId) => get(`/dgraph/pins/${enc(pinId)}/hierarchy`)
-export const getDiscoverPins = (userId, { min_hops = 3, limit = 20 } = {}) =>
-  get(`/dgraph/users/${enc(userId)}/discover-pins`, { min_hops, limit })
-export const getCollaboratorSuggestions = (userId, boardId, { min_matches = 1, limit = 10 } = {}) =>
-  get(`/dgraph/users/${enc(userId)}/boards/${enc(boardId)}/collaborator-suggestions`, { min_matches, limit })
-export const getDgraphStats = () => get('/dgraph/stats')
+export const getRecommendedPins = (userId, limit = 20)                                            => get(`/dgraph/users/${enc(userId)}/recommended-pins`, { limit })
+export const getRelatedTags = (tagId, limit = 10)                                                 => get(`/dgraph/tags/${enc(tagId)}/related-tags`, { limit })
+export const getRecommendedBoards = (userId, limit = 10)                                          => get(`/dgraph/users/${enc(userId)}/recommended-boards`, { limit })
+export const getUserNetwork = (userId)                                                            => get(`/dgraph/users/${enc(userId)}/network`)
+export const followUser = (userId, targetId)                                                      => post(`/dgraph/users/${enc(userId)}/follows/${enc(targetId)}`)
+export const unfollowUser = (userId, targetId)                                                    => request('DELETE', `/dgraph/users/${enc(userId)}/follows/${enc(targetId)}`)
+export const getSuggestedUsers = (userId, { min_shared_tags = 3, limit = 10 } = {})               => get(`/dgraph/users/${enc(userId)}/suggested-users`, { min_shared_tags, limit })
+export const getPinHierarchy = (pinId)                                                            => get(`/dgraph/pins/${enc(pinId)}/hierarchy`)
+export const getDiscoverPins = (userId, { min_hops = 3, limit = 20 } = {})                        => get(`/dgraph/users/${enc(userId)}/discover-pins`, { min_hops, limit })
+export const getCollaboratorSuggestions = (userId, boardId, { min_matches = 1, limit = 10 } = {}) => get(`/dgraph/users/${enc(userId)}/boards/${enc(boardId)}/collaborator-suggestions`, { min_matches, limit })
+export const getDgraphStats = ()                                                                  => get('/dgraph/stats')
 
 // ---------- R2 ----------
 export const uploadImage = (file, folder = 'images') => {

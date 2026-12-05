@@ -94,15 +94,28 @@ function NetworkTab({ network }) {
   )
 }
 
-function SuggestedTab() {
+// Al seguir a un sugerido lo quitamos de la lista y sumamos la relación a la red, sin refetch.
+const withFollow = (user) => (d) =>
+  d && {
+    ...d,
+    following: [
+      ...(d.following || []),
+      { user_id: user.user_id, username: user.username, follows_back: false, relation_back: null },
+    ],
+  }
+
+function SuggestedTab({ network }) {
   const [minShared, setMinShared] = useState(3)
   const res = useAsync(() => getSuggestedUsers(DEMO_USER.id, { min_shared_tags: minShared, limit: 10 }), [minShared])
+  const count = (value) => (network.loading ? '…' : network.error ? '—' : value ?? 0)
   return (
     <Section
       title="Personas con tus intereses"
       actions={
-        // TODO: CREAR QUERY PARA OBTENER RELACIONES Y POBLAR ESTOS CAMPOS 
         <div className="chips">
+          <span className="badge">Sigues a {count(network.data?.following?.length)}</span>
+          <span className="badge">{count(network.data?.followers_count)} te siguen</span>
+          <span className="badge">{count(network.data?.mutual_count)} mutuos</span>
           {[1, 3, 5].map((n) => (
             <button key={n} className={`chip ${minShared === n ? 'active' : ''}`} onClick={() => setMinShared(n)}>
               {n}+ temas
@@ -118,7 +131,13 @@ function SuggestedTab() {
             right={(u) => (
               <div className="chips">
                 <span className="badge">{u.shared_tags_count} en común</span>
-                <FollowButton userId={u.user_id} onDone={res.reload} />
+                <FollowButton
+                  userId={u.user_id}
+                  onDone={() => {
+                    res.setData((list) => (list || []).filter((x) => x.user_id !== u.user_id))
+                    network.setData(withFollow(u))
+                  }}
+                />
               </div>
             )}
           />
@@ -208,7 +227,7 @@ export default function Profile() {
         </Section>
       )}
       {tab === 'network' && <NetworkTab network={network} />}
-      {tab === 'suggested' && <SuggestedTab />}
+      {tab === 'suggested' && <SuggestedTab network={network} />}
     </>
   )
 }
