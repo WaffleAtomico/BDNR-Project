@@ -1,9 +1,16 @@
+import json
+
+import pydgraph
 from fastapi import APIRouter, HTTPException, Query
 from app.lib.con_dgh import dgh_conn
 from app.models.dgraph_models import Edges, Nodes
 from app.utils.dgraph_loader import apply_schema, clear_data, create_edges, create_nodes, run_query
-from typing import Any
-from app.utils.dgraph_utils import DgraphUtils
+from app.utils.dgraph_utils import (
+    DgraphBlock,
+    DgraphRelationFormat,
+    DgraphUtils,
+    DgraphValueVar,
+)
 
 router = APIRouter(prefix="/dgraph", tags=["Dgraph"])
 dgh_u = DgraphUtils()
@@ -44,14 +51,12 @@ async def post_edges(edges: Edges):
 
 @router.get("/stats", summary="Cuántos nodos de cada tipo hay en Dgraph")
 async def get_stats():
-    query = """
-    {
-        users(func: type(User)) { total: count(uid) }
-        tags(func: type(Tag)) { total: count(uid) }
-        pins(func: type(Pin)) { total: count(uid) }
-        boards(func: type(Board)) { total: count(uid) }
-    }
-    """
+    query = dgh_u.create_query([
+        DgraphBlock("users", "type(User)", attributes=[DgraphRelationFormat("count(uid)", alias="total")]),
+        DgraphBlock("tags", "type(Tag)", attributes=[DgraphRelationFormat("count(uid)", alias="total")]),
+        DgraphBlock("pins", "type(Pin)", attributes=[DgraphRelationFormat("count(uid)", alias="total")]),
+        DgraphBlock("boards", "type(Board)", attributes=[DgraphRelationFormat("count(uid)", alias="total")]),
+    ])
     result = run_query(query)
     return {name: (rows[0]["total"] if rows else 0) for name, rows in result.items()}
 
@@ -70,21 +75,22 @@ async def delete_data():
             summary="RF-17: pins mejor evaluados de los temas (tags) que le gustan al usuario")
 async def get_recommended_pins(user_id: str, limit: int = Query(20, ge=1, le=100)):
     # usuario -> LIKES -> tags -> (BELONGS al revés) -> pins, del mejor al peor evaluado
-    query = """
-    query recommended($user_id: string) {
-        var(func: eq(user_id, $user_id)) {
-            liked as LIKES
-        }
-        tags(func: uid(liked)) {
-            name
-            ~BELONGS (orderdesc: rating, first: %(limit)d) {
-                pin_id
-                image_url
-                rating
-            }
-        }
-    }
-    """ % {"limit": limit}
+    query = dgh_u.create_query(
+        name="recommended",
+        variables=["$user_id: string"],
+        blocks=[
+            DgraphBlock("var", "eq(user_id, $user_id)", attributes=[
+                DgraphValueVar("liked", "LIKES"),
+            ]),
+            DgraphBlock("tags", "uid(liked)", attributes=["name"], relations=[
+                DgraphRelationFormat(
+                    "~BELONGS",
+                    values=["pin_id", "image_url", "rating"],
+                    directive=f"(orderdesc: rating, first: {limit})",
+                ),
+            ]),
+        ],
+    )
     result = run_query(query, {"$user_id": user_id})
 
     best = {}  # un pin puede venir por varios tags: se queda con el de mejor rating
@@ -101,24 +107,28 @@ async def get_recommended_pins(user_id: str, limit: int = Query(20, ge=1, le=100
             summary="RF-18: tags relacionados indirectamente (los que siguen los usuarios que también siguen este tag)")
 async def get_related_tags(tag_id: str, limit: int = Query(10, ge=1, le=100)):
     # tag <- LIKES <- usuarios -> LIKES -> otros tags; occurrence_count = usuarios que comparten ambos
-    query = """
-    query related($tag_id: string) {
-        var(func: eq(tag_id, $tag_id)) {
-            users as ~LIKES
-        }
-        var(func: uid(users)) {
-            others as LIKES @filter(NOT eq(tag_id, $tag_id))
-        }
-        var(func: uid(others)) {
-            shared as count(~LIKES @filter(uid(users)))
-        }
-        related(func: uid(others), orderdesc: val(shared), first: %(limit)d) {
-            tag_id
-            name
-            occurrence_count: val(shared)
-        }
-    }
-    """ % {"limit": limit}
+    query = dgh_u.create_query(
+        name="related",
+        variables=["$tag_id: string"],
+        blocks=[
+            DgraphBlock("var", "eq(tag_id, $tag_id)", attributes=[
+                DgraphValueVar("users", "~LIKES"),
+            ]),
+            DgraphBlock("var", "uid(users)", attributes=[
+                DgraphValueVar("others", "LIKES", filter="NOT eq(tag_id, $tag_id)"),
+            ]),
+            DgraphBlock("var", "uid(others)", attributes=[
+                DgraphValueVar("shared", "count(~LIKES @filter(uid(users)))"),
+            ]),
+            DgraphBlock("related", "uid(others)",
+                        pagination=f"orderdesc: val(shared), first: {limit}",
+                        attributes=[
+                            "tag_id",
+                            "name",
+                            DgraphRelationFormat("val(shared)", alias="occurrence_count"),
+                        ]),
+        ],
+    )
     return run_query(query, {"$tag_id": tag_id})["related"]
 
 
@@ -126,52 +136,54 @@ async def get_related_tags(tag_id: str, limit: int = Query(10, ge=1, le=100)):
             summary="RF-19: boards que siguen los amigos del usuario y él todavía no")
 async def get_recommended_boards(user_id: str, limit: int = Query(10, ge=1, le=100)):
     # amigos = usuarios a los que sigue (FOLLOWS). Se excluyen sus boards suscritos y los propios.
-    query = """
-    query boards($user_id: string) {
-        var(func: eq(user_id, $user_id)) {
-            friends as FOLLOWS
-            mine as SUBSCRIBED
-            owned as OWNS
-        }
-        var(func: uid(friends)) {
-            candidates as SUBSCRIBED @filter(NOT uid(mine) AND NOT uid(owned))
-        }
-        var(func: uid(candidates)) {
-            by_friends as count(~SUBSCRIBED @filter(uid(friends)))
-        }
-        recommended(func: uid(candidates), orderdesc: val(by_friends), first: %(limit)d) {
-            board_id
-            board_name
-            creator_id
-            followed_by_friends_count: val(by_friends)
-        }
-    }
-    """ % {"limit": limit}
+    query = dgh_u.create_query(
+        name="boards",
+        variables=["$user_id: string"],
+        blocks=[
+            DgraphBlock("var", "eq(user_id, $user_id)", attributes=[
+                DgraphValueVar("friends", "FOLLOWS"),
+                DgraphValueVar("mine", "SUBSCRIBED"),
+                DgraphValueVar("owned", "OWNS"),
+            ]),
+            DgraphBlock("var", "uid(friends)", attributes=[
+                DgraphValueVar("candidates", "SUBSCRIBED",
+                               filter="NOT uid(mine) AND NOT uid(owned)"),
+            ]),
+            DgraphBlock("var", "uid(candidates)", attributes=[
+                DgraphValueVar("by_friends", "count(~SUBSCRIBED @filter(uid(friends)))"),
+            ]),
+            DgraphBlock("recommended", "uid(candidates)",
+                        pagination=f"orderdesc: val(by_friends), first: {limit}",
+                        attributes=[
+                            "board_id",
+                            "board_name",
+                            "creator_id",
+                            DgraphRelationFormat("val(by_friends)", alias="followed_by_friends_count"),
+                        ]),
+        ],
+    )
     return run_query(query, {"$user_id": user_id})["recommended"]
 
 
 @router.get("/users/{user_id}/network",
             summary="RF-20: a quién sigue el usuario y quiénes de ellos lo siguen de vuelta")
 async def get_network(user_id: str):
-    query = """
-    query network($user_id: string) {
-        var(func: eq(user_id, $user_id)) {
-            following as FOLLOWS
-            followers as ~FOLLOWS
-        }
-        me(func: eq(user_id, $user_id)) {
-            user_id
-            username
-        }
-        follows(func: uid(following), orderasc: username) {
-            user_id
-            username
-        }
-        mutuals(func: uid(following)) @filter(uid(followers)) {
-            user_id
-        }
-    }
-    """
+    query = dgh_u.create_query(
+        name="network",
+        variables=["$user_id: string"],
+        blocks=[
+            DgraphBlock("var", "eq(user_id, $user_id)", attributes=[
+                DgraphValueVar("following", "FOLLOWS"),
+                DgraphValueVar("followers", "~FOLLOWS"),
+            ]),
+            DgraphBlock("me", "eq(user_id, $user_id)", attributes=["user_id", "username"]),
+            DgraphBlock("follows", "uid(following)", pagination="orderasc: username",
+                        attributes=["user_id", "username"]),
+            DgraphBlock("mutuals", "uid(following)",
+                        directives=["@filter(uid(followers))"],
+                        attributes=["user_id"]),
+        ],
+    )
     result = run_query(query, {"$user_id": user_id})
     if not result["me"]:
         raise HTTPException(status_code=404, detail=f"El usuario {user_id} no existe")
@@ -189,6 +201,49 @@ async def get_network(user_id: str):
     return {**result["me"][0], "following": following, "mutual_count": len(mutual_ids)}
 
 
+def _user_uids(user_id: str, target_id: str) -> tuple[str, str]:
+    query = dgh_u.create_query(
+        name="follow",
+        variables=["$user_id: string", "$target_id: string"],
+        blocks=[
+            DgraphBlock("me", "eq(user_id, $user_id)", attributes=["uid"]),
+            DgraphBlock("target", "eq(user_id, $target_id)", attributes=["uid"]),
+        ],
+    )
+    result = run_query(query, {"$user_id": user_id, "$target_id": target_id})
+    if not result["me"]:
+        raise HTTPException(status_code=404, detail=f"El usuario {user_id} no existe")
+    if not result["target"]:
+        raise HTTPException(status_code=404, detail=f"El usuario {target_id} no existe")
+    return result["me"][0]["uid"], result["target"][0]["uid"]
+
+
+def _set_follow(user_id: str, target_id: str, follow: bool) -> None:
+    if user_id == target_id:
+        raise HTTPException(status_code=400, detail="Un usuario no puede seguirse a sí mismo")
+    source_uid, target_uid = _user_uids(user_id, target_id)
+    edge = {"uid": source_uid, "FOLLOWS": [{"uid": target_uid}]}
+    if follow:
+        mutation = pydgraph.Mutation(set_json=json.dumps(edge).encode("utf-8"))
+    else:
+        mutation = pydgraph.Mutation(delete_json=json.dumps(edge).encode("utf-8"))
+    dgh_conn.execute_mutation(mutation)
+
+
+@router.post("/users/{user_id}/follows/{target_id}",
+             summary="Sigue a otro usuario (relación FOLLOWS)")
+async def follow_user(user_id: str, target_id: str):
+    _set_follow(user_id, target_id, True)
+    return {"user_id": user_id, "target_id": target_id, "following": True}
+
+
+@router.delete("/users/{user_id}/follows/{target_id}",
+               summary="Deja de seguir a otro usuario")
+async def unfollow_user(user_id: str, target_id: str):
+    _set_follow(user_id, target_id, False)
+    return {"user_id": user_id, "target_id": target_id, "following": False}
+
+
 @router.get("/users/{user_id}/suggested-users",
             summary="RF-21: usuarios sin relación directa con el usuario que comparten al menos 3 tags")
 async def get_suggested_users(user_id: str,
@@ -196,26 +251,32 @@ async def get_suggested_users(user_id: str,
                               limit: int = Query(10, ge=1, le=100)):
     # candidatos = usuarios a los que les gustan tags que a él le gustan, menos él y los que
     # ya sigue o lo siguen. shared = cuántos de sus tags comparten.
-    query = """
-    query suggestions($user_id: string) {
-        var(func: eq(user_id, $user_id)) {
-            liked as LIKES
-            following as FOLLOWS
-            followers as ~FOLLOWS
-        }
-        var(func: uid(liked)) {
-            candidates as ~LIKES @filter(NOT eq(user_id, $user_id) AND NOT uid(following) AND NOT uid(followers))
-        }
-        var(func: uid(candidates)) {
-            shared as count(LIKES @filter(uid(liked)))
-        }
-        suggested(func: uid(candidates), orderdesc: val(shared), first: %(limit)d) @filter(ge(val(shared), %(min_shared)d)) {
-            user_id
-            username
-            shared_tags_count: val(shared)
-        }
-    }
-    """ % {"limit": limit, "min_shared": min_shared_tags}
+    query = dgh_u.create_query(
+        name="suggestions",
+        variables=["$user_id: string"],
+        blocks=[
+            DgraphBlock("var", "eq(user_id, $user_id)", attributes=[
+                DgraphValueVar("liked", "LIKES"),
+                DgraphValueVar("following", "FOLLOWS"),
+                DgraphValueVar("followers", "~FOLLOWS"),
+            ]),
+            DgraphBlock("var", "uid(liked)", attributes=[
+                DgraphValueVar("candidates", "~LIKES",
+                               filter="NOT eq(user_id, $user_id) AND NOT uid(following) AND NOT uid(followers)"),
+            ]),
+            DgraphBlock("var", "uid(candidates)", attributes=[
+                DgraphValueVar("shared", "count(LIKES @filter(uid(liked)))"),
+            ]),
+            DgraphBlock("suggested", "uid(candidates)",
+                        pagination=f"orderdesc: val(shared), first: {limit}",
+                        directives=[f"@filter(ge(val(shared), {min_shared_tags}))"],
+                        attributes=[
+                            "user_id",
+                            "username",
+                            DgraphRelationFormat("val(shared)", alias="shared_tags_count"),
+                        ]),
+        ],
+    )
     return run_query(query, {"$user_id": user_id})["suggested"]
 
 
@@ -234,18 +295,15 @@ def _hierarchy_paths(tag, path):
 @router.get("/pins/{pin_id}/hierarchy",
             summary="RF-22: jerarquía de categorías de un pin (de la raíz al tag específico)")
 async def get_pin_hierarchy(pin_id: str):
-    query = """
-    query hierarchy($pin_id: string) {
-        pin(func: eq(pin_id, $pin_id)) @recurse(depth: 10, loop: false) {
-            pin_id
-            title
-            BELONGS
-            tag_id
-            name
-            RELATED
-        }
-    }
-    """
+    query = dgh_u.create_query(
+        name="hierarchy",
+        variables=["$pin_id: string"],
+        blocks=[
+            DgraphBlock("pin", "eq(pin_id, $pin_id)",
+                        directives=["@recurse(depth: 10, loop: false)"],
+                        attributes=["pin_id", "title", "BELONGS", "tag_id", "name", "RELATED"]),
+        ],
+    )
     result = run_query(query, {"$pin_id": pin_id})
     if not result["pin"]:
         raise HTTPException(status_code=404, detail=f"El pin {pin_id} no existe")
@@ -282,38 +340,37 @@ async def get_discover_pins(user_id: str,
     # Saltos desde el usuario: sus tags (LIKES) están a 1; los tags que les gustan a usuarios que
     # comparten alguno de sus tags están a 3; los del siguiente círculo, a 5.
     # distance_hops es la distancia al tag por el que llega el pin.
-    query = """
-    query discover($user_id: string) {
-        var(func: eq(user_id, $user_id)) {
-            interests as LIKES
-        }
-        var(func: uid(interests)) {
-            users_2 as ~LIKES @filter(NOT eq(user_id, $user_id))
-            known_pins as ~BELONGS
-        }
-        var(func: uid(users_2)) {
-            tags_3 as LIKES @filter(NOT uid(interests))
-        }
-        var(func: uid(tags_3)) {
-            users_4 as ~LIKES @filter(NOT eq(user_id, $user_id) AND NOT uid(users_2))
-        }
-        var(func: uid(users_4)) {
-            tags_5 as LIKES @filter(NOT uid(interests) AND NOT uid(tags_3))
-        }
-        hops_3(func: uid(tags_3)) {
-            ~BELONGS @filter(NOT uid(known_pins)) {
-                pin_id
-                title
-            }
-        }
-        hops_5(func: uid(tags_5)) {
-            ~BELONGS @filter(NOT uid(known_pins)) {
-                pin_id
-                title
-            }
-        }
-    }
-    """
+    query = dgh_u.create_query(
+        name="discover",
+        variables=["$user_id: string"],
+        blocks=[
+            DgraphBlock("var", "eq(user_id, $user_id)", attributes=[
+                DgraphValueVar("interests", "LIKES"),
+            ]),
+            DgraphBlock("var", "uid(interests)", attributes=[
+                DgraphValueVar("users_2", "~LIKES", filter="NOT eq(user_id, $user_id)"),
+                DgraphValueVar("known_pins", "~BELONGS"),
+            ]),
+            DgraphBlock("var", "uid(users_2)", attributes=[
+                DgraphValueVar("tags_3", "LIKES", filter="NOT uid(interests)"),
+            ]),
+            DgraphBlock("var", "uid(tags_3)", attributes=[
+                DgraphValueVar("users_4", "~LIKES",
+                               filter="NOT eq(user_id, $user_id) AND NOT uid(users_2)"),
+            ]),
+            DgraphBlock("var", "uid(users_4)", attributes=[
+                DgraphValueVar("tags_5", "LIKES", filter="NOT uid(interests) AND NOT uid(tags_3)"),
+            ]),
+            DgraphBlock("hops_3", "uid(tags_3)", relations=[
+                DgraphRelationFormat("~BELONGS", values=["pin_id", "title"],
+                                     filter="NOT uid(known_pins)"),
+            ]),
+            DgraphBlock("hops_5", "uid(tags_5)", relations=[
+                DgraphRelationFormat("~BELONGS", values=["pin_id", "title"],
+                                     filter="NOT uid(known_pins)"),
+            ]),
+        ],
+    )
     result = run_query(query, {"$user_id": user_id})
 
     pins = {}
@@ -334,29 +391,23 @@ async def get_collaborator_suggestions(user_id: str,
                                        min_matches: int = Query(1, ge=1),
                                        limit: int = Query(10, ge=1, le=100)):
     # contactos = usuarios a los que sigue. Interactuar con un tag = que le guste (LIKES) o lo use (USES).
-    query = """
-    query collaborators($user_id: string, $board_id: string) {
-        var(func: eq(board_id, $board_id)) {
-            board_tags as THEMED_ON
-        }
-        var(func: eq(user_id, $user_id)) {
-            friends as FOLLOWS
-        }
-        board(func: eq(board_id, $board_id)) {
-            board_id
-        }
-        contacts(func: uid(friends)) {
-            user_id
-            username
-            LIKES @filter(uid(board_tags)) {
-                name
-            }
-            USES @filter(uid(board_tags)) {
-                name
-            }
-        }
-    }
-    """
+    query = dgh_u.create_query(
+        name="collaborators",
+        variables=["$user_id: string", "$board_id: string"],
+        blocks=[
+            DgraphBlock("var", "eq(board_id, $board_id)", attributes=[
+                DgraphValueVar("board_tags", "THEMED_ON"),
+            ]),
+            DgraphBlock("var", "eq(user_id, $user_id)", attributes=[
+                DgraphValueVar("friends", "FOLLOWS"),
+            ]),
+            DgraphBlock("board", "eq(board_id, $board_id)", attributes=["board_id"]),
+            DgraphBlock("contacts", "uid(friends)", attributes=["user_id", "username"], relations=[
+                DgraphRelationFormat("LIKES", values=["name"], filter="uid(board_tags)"),
+                DgraphRelationFormat("USES", values=["name"], filter="uid(board_tags)"),
+            ]),
+        ],
+    )
     result = run_query(query, {"$user_id": user_id, "$board_id": board_id})
     if not result["board"]:
         raise HTTPException(status_code=404, detail=f"El board {board_id} no existe")

@@ -1,4 +1,5 @@
 from pathlib import Path
+
 from pydantic_settings import BaseSettings
 
 BASE_DIR = Path(__file__).resolve().parent
@@ -13,6 +14,8 @@ class Settings(BaseSettings):
     R2_BUCKET_NAME: str
     R2_ACCOUNT_ID: str
     R2_ENDPOINT_URL: str
+    # Optional: public bucket/custom domain base, e.g. https://pub-xxxx.r2.dev
+    R2_PUBLIC_URL: str = ""
 
     class Config:
         env_file = str(Path(__file__).resolve().parent.parent / ".env")

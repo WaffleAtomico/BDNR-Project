@@ -1,8 +1,9 @@
 import os
+
+from app.lib.config import Settings
 from pymongo import MongoClient
 from pymongo.errors import ConnectionFailure
 
-from app.lib.config import Settings
 
 class MongoDBConnection:
     def __init__(self):

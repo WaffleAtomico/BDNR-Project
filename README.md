@@ -54,6 +54,24 @@ Para levantar todo el entorno de desarrollo, asegúrate de tener Docker y Docker
    http://localhost:8001/docs#/
    ```
 
+## Subida de imágenes a R2
+
+En la pantalla **Crear pin** (`/upload`) puedes arrastrar o elegir una imagen de tu computadora. Al publicar, el frontend la envía al backend, este la sube a Cloudflare R2 y guarda en Mongo la URL resultante. También puedes reutilizar o borrar imágenes ya subidas desde la misma pantalla.
+
+Variables necesarias en `backend/app/.env` (además de las credenciales de R2 que ya existen):
+
+```env
+R2_PUBLIC_URL=https://pub-xxxxxxxx.r2.dev
+```
+
+`R2_PUBLIC_URL` es opcional. Si el bucket no es público, se devuelve una URL firmada válida por 7 días, por lo que los pines creados así dejarán de mostrar la imagen después de ese tiempo. Para enlaces permanentes, habilita el acceso público del bucket (o un dominio propio) y define `R2_PUBLIC_URL`.
+
+Endpoints disponibles:
+
+- `POST /r2/upload` — sube una imagen (`multipart/form-data`, campo `file`).
+- `GET /r2/images` — lista las imágenes subidas.
+- `DELETE /r2/images/{key}` — borra una imagen.
+
 
 ## Cómo modificar los archivos (Modo Desarrollo)
 
@@ -74,3 +92,16 @@ Este proyecto utiliza **Bind Mounts** (volúmenes de mapeo). Esto significa que 
 - **Backend:** Python (FastAPI).
 - **Frontend:** Node.js (React).
 - **Interfaz de dgraph:** Ratel (para Dgraph).
+
+## Dgraph: persistencia, whitelist y populate
+
+Siguiendo el [compose oficial de Dgraph](https://raw.githubusercontent.com/dgraph-io/dgraph/master/contrib/config/docker/docker-compose.yml):
+
+- **Persistencia:** `dgraph-zero` y `dgraph` montan un volumen en `/dgraph`. Sin ese volumen, cada `docker compose up` recrea los contenedores con la base vacía: el schema desaparece y consultas como `orderdesc: rating` fallan con `500 Cannot sort by unknown attribute rating`.
+- **Whitelist:** las operaciones admin (`alter` de schema, `drop data`) solo se aceptan desde loopback o desde las IPs de `--security whitelist`. El compose usa `10.0.0.0/8,172.16.0.0/12,192.168.0.0/16,127.0.0.1`; `192.168.0.0/16` cubre la IP con la que Docker Desktop ve al host. Sin ella, Ratel o `curl` desde el host reciben `unauthorized ip address`.
+- **Cargar datos:** desde la raíz del repo,
+  ```bash
+  docker exec -e BACKEND_URL=http://localhost:8000 backend_api \
+    python -c "from app.populate.populate_dgraph import populate_dgraph; populate_dgraph()"
+  ```
+  El populate aplica el schema y no duplica si ya hay datos. Para empezar de cero: `curl -X DELETE http://localhost:8001/dgraph/data` y volver a ejecutarlo.

@@ -11,6 +11,19 @@ patterns appear, then run: POST /cassandra/schema/init
 
 KEYSPACE = "pinterest"
 
+# Se crea también bajo demanda desde el router, para que las reacciones
+# funcionen aunque no se haya corrido POST /cassandra/schema/init.
+REACTIONS_BY_USER = """
+CREATE TABLE IF NOT EXISTS reactions_by_user (
+    user_id    text,
+    pin_id     text,
+    liked      boolean,
+    saved      boolean,
+    updated_at timestamp,
+    PRIMARY KEY ((user_id), pin_id)
+)
+"""
+
 SCHEMA_STATEMENTS = [
     # ------------------------------------------------------------------
     # Pinterest profile data (from Pinterest-profiles.csv)
@@ -156,6 +169,21 @@ SCHEMA_STATEMENTS = [
         PRIMARY KEY ((user_id, event_type), date)
     ) WITH CLUSTERING ORDER BY (date DESC)
     """,
+    # Estado actual de likes/saves de un pin. Partición por pin para contar
+    # y saber si un usuario ya reaccionó sin recorrer toda la tabla.
+    """
+    CREATE TABLE IF NOT EXISTS reactions_by_pin (
+        pin_id     text,
+        user_id    text,
+        liked      boolean,
+        saved      boolean,
+        updated_at timestamp,
+        PRIMARY KEY ((pin_id), user_id)
+    )
+    """,
+    # Copia de reactions_by_pin particionada por usuario, para listar sus
+    # me gusta / guardados sin recorrer todas las particiones de pin.
+    REACTIONS_BY_USER,
     """
     CREATE TABLE IF NOT EXISTS category_interactions (
         user_id           uuid,
@@ -181,6 +209,8 @@ TABLES = [
     "user_activity",
     "board_events",
     "category_interactions",
+    "reactions_by_pin",
+    "reactions_by_user",
 ]
 
 

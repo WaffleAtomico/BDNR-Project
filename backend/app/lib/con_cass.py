@@ -2,6 +2,7 @@ import os
 import re
 from typing import Any, Dict, List, Optional, Sequence
 
+from app.lib.jsonifiable import to_plain
 from cassandra import InvalidRequest
 from cassandra.cluster import Cluster
 
@@ -79,7 +80,10 @@ class CassandraConnection:
             result = self.session.execute(query)
         else:
             result = self.session.execute(self._prepare(query), tuple(params))
-        return [dict(row._asdict()) for row in result]
+        return [
+            {key: to_plain(value) for key, value in row._asdict().items()}
+            for row in result
+        ]
 
     def insert_row(self, table: str, data: Dict[str, Any]) -> None:
         """Build and run a simple INSERT for one row."""

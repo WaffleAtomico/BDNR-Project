@@ -26,6 +26,8 @@ services:
       - "5080:5080"
       - "6080:6080"
     command: dgraph zero --my=dgraph-zero:5080
+    volumes:
+      - dgraph_zero_data:/dgraph
     networks:
       - project_network
 
@@ -35,9 +37,12 @@ services:
     ports:
       - "8080:8080"
       - "9080:9080"
-    # Dgraph v25 solo permite operaciones admin (schema/drop) desde loopback
-    # salvo que se agregue la red de Docker a la whitelist.
-    command: dgraph alpha --my=dgraph:7080 --zero=dgraph-zero:5080 --security "whitelist=172.16.0.0/12,127.0.0.1"
+    # Dgraph v25 solo permite operaciones admin (schema/drop) desde loopback o IPs
+    # en la whitelist. Se usan los rangos privados del compose oficial de Dgraph;
+    # 192.168.0.0/16 cubre la IP con la que Docker Desktop ve al host.
+    command: dgraph alpha --my=dgraph:7080 --zero=dgraph-zero:5080 --security "whitelist=10.0.0.0/8,172.16.0.0/12,192.168.0.0/16,127.0.0.1"
+    volumes:
+      - dgraph_data:/dgraph
     networks:
       - project_network
     depends_on:
@@ -94,3 +99,5 @@ networks:
 volumes:
   cassandra_data:
   mongodb_data:
+  dgraph_data:
+  dgraph_zero_data:

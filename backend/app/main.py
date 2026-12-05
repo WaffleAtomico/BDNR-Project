@@ -2,6 +2,7 @@ import uvicorn
 from app.api.cassandra_router import router as cassandra_router
 from app.api.dgraph_router import router as dgraph_router
 from app.api.mongodb_router import router as mongodb_router
+from app.api.r2_router import router as r2_router
 from app.lib.con_cass import cass_conn
 from app.lib.con_dgh import dgh_conn
 from app.lib.con_mdb import mdb_conn
@@ -18,6 +19,7 @@ log = Logger()
 app.include_router(mongodb_router)
 app.include_router(cassandra_router)
 app.include_router(dgraph_router)
+app.include_router(r2_router)
 
 @app.get("/")
 async def root():
@@ -30,7 +32,7 @@ async def health_check():
     try:
         mdb_conn.client.admin.command('ping')
     except Exception as e:
-        mdb_status = f"Disconnected or Error: {str(e)}"
+        mdb_status = f"Disconnected or Error: {e!s}"
     log.info(f"MongoDB Health Check: {mdb_status}")
 
     # Check Cassandra
@@ -38,7 +40,7 @@ async def health_check():
     try:
         cass_conn.session.execute("SELECT now() FROM system.local")
     except Exception as e:
-        cass_status = f"Disconnected or Error: {str(e)}"
+        cass_status = f"Disconnected or Error: {e!s}"
     log.info(f"Cassandra Health Check: {cass_status}")
 
     # Check Dgraph
@@ -52,17 +54,18 @@ async def health_check():
         )
         dgh_conn.execute_query(health_query)
     except Exception as e:
-        dgh_status = f"Disconnected or Error: {str(e)}"
+        dgh_status = f"Disconnected or Error: {e!s}"
     log.info(f"Dgraph Health Check: {dgh_status}")
 
     r2_status = "OK"
     try:
         if r2_conn:
-            r2_conn.s3_client.list_buckets()
+            # Bucket-scoped tokens can't ListBuckets; check only the configured bucket
+            r2_conn.s3_client.list_objects_v2(Bucket=r2_conn.bucket_name, MaxKeys=1)
         else:
             r2_status = "Not Initialized"
     except Exception as e:
-        r2_status = f"Disconnected or Error: {str(e)}"
+        r2_status = f"Disconnected or Error: {e!s}"
     log.info(f"R2 Health Check: {r2_status}")
 
     return {

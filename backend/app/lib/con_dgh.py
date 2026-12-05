@@ -1,6 +1,7 @@
-import os
-import pydgraph
 import json
+import os
+
+import pydgraph
 
 
 class DgraphConnection:
@@ -22,9 +23,9 @@ class DgraphConnection:
         txn = self.client.txn(read_only=True)
         try:
             res = txn.query(query)
-            if hasattr(res, 'json'):
-                return res.json
-            elif isinstance(res, bytes):
+            if hasattr(res, 'json') and isinstance(res.json, bytes):
+                return json.loads(res.json.decode('utf-8'))
+            if isinstance(res, bytes):
                 return json.loads(res.decode('utf-8'))
             return res
         finally:
