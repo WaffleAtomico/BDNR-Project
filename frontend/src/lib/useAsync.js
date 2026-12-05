@@ -19,5 +19,9 @@ export function useAsync(fn, deps = [], { enabled = true } = {}) {
   useEffect(() => {
     run()
   }, [run])
-  return { ...state, reload: run, setData: (data) => setState((s) => ({ ...s, data })) }
+  return {
+    ...state,
+    reload: run,
+    setData: (data) => setState((s) => ({ ...s, data: typeof data === 'function' ? data(s.data) : data })),
+  }
 }
