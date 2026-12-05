@@ -7,7 +7,6 @@ a cada uno; con esos uid se crean después las relaciones.
 import json
 
 import pydgraph
-
 from app.lib.con_dgh import dgh_conn
 from app.models.dgraph_models import DGRAPH_SCHEMA, Edges, Nodes
 

@@ -12,9 +12,8 @@ from datetime import datetime, timedelta
 from pathlib import Path
 
 import requests
-
-from app.lib.config import settings
 from app.lib.con_mdb import mdb_conn
+from app.lib.config import settings
 from app.logger.logger import Logger
 
 logger = Logger()

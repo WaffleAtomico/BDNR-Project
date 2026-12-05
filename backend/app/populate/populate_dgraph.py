@@ -16,7 +16,6 @@ from collections import Counter
 from pathlib import Path
 
 import requests
-
 from app.logger.logger import Logger
 from app.models.dgraph_models import EDGE_TYPES
 

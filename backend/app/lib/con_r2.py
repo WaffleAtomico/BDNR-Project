@@ -16,7 +16,10 @@ from fastapi import HTTPException, UploadFile
 log = Logger()
 
 ALLOWED_EXTENSIONS = {'png', 'jpg', 'jpeg', 'gif'}
+EXT_BY_CONTENT_TYPE = {'image/png': 'png', 'image/jpeg': 'jpg', 'image/gif': 'gif'}
 MAX_FILE_SIZE_MB = 5
+PRESIGNED_URL_EXPIRES = 604800  # R2 allows up to 7 days
+
 
 class R2Connection:
     def __init__(self):
@@ -54,7 +57,7 @@ class R2Connection:
         if ext not in ALLOWED_EXTENSIONS and file.content_type not in [f"image/{e}" for e in ALLOWED_EXTENSIONS]:
             log.error(f"Invalid file type: {file.filename}")
             raise HTTPException(status_code=400, detail="Invalid file type. Only PNG, JPG, JPEG, and GIF are allowed.")
-        
+
         file.file.seek(0, 2)
         file_size_mb = file.file.tell() / (1024 * 1024)
         file.file.seek(0)
@@ -63,20 +66,39 @@ class R2Connection:
             log.error(f"File size exceeds limit: {file_size_mb} MB")
             raise HTTPException(status_code=400, detail="File size exceeds limit (Max 5MB)")
 
-    def _generate_unique_filename(self, original_filename: str, folder: str) -> str:
+    def _generate_unique_filename(self, original_filename: str, content_type: str, folder: str) -> str:
         timestamp = datetime.now().strftime("%Y%m%d%H%M%S")
         unique_id = str(uuid.uuid4())[:8]
-        ext = original_filename.split(".")[-1].lower() if original_filename else "png"
+        ext = original_filename.split(".")[-1].lower() if original_filename else ""
+        if ext not in ALLOWED_EXTENSIONS:
+            ext = EXT_BY_CONTENT_TYPE.get(content_type, "png")
         filename = f"{timestamp}_{unique_id}.{ext}"
-        return f"{folder}/{filename}"
+        return f"{folder.strip('/')}/{filename}"
+
+    def get_file_url(self, object_name: str) -> str:
+        """Public URL when the bucket exposes one, otherwise a 7-day presigned URL."""
+        try:
+            if settings.R2_PUBLIC_URL:
+                url = f"{settings.R2_PUBLIC_URL.rstrip('/')}/{object_name}"
+            else:
+                url = self.s3_client.generate_presigned_url(
+                    "get_object",
+                    Params={"Bucket": self.bucket_name, "Key": object_name},
+                    ExpiresIn=PRESIGNED_URL_EXPIRES,
+                )
+            log.info(f"Generated URL for {object_name}")
+            return url
+        except Exception as e:
+            log.error(f"Error generating file URL: {e}")
+            raise HTTPException(status_code=500, detail="Error generating file URL")
 
     @validate_connection
     async def upload_image(self, file: UploadFile, folder: str = "images") -> dict:
         try:
             self._validate_file(file)
-            
+
             file_content = await file.read()
-            object_name = self._generate_unique_filename(file.filename, folder)
+            object_name = self._generate_unique_filename(file.filename, file.content_type, folder)
 
             metadata = {
                 "original_name": file.filename,
@@ -92,11 +114,12 @@ class R2Connection:
             )
 
             log.info(f"Image {file.filename} uploaded to {object_name} in bucket {self.bucket_name}.")
-            
+
             return {
                 "key": object_name,
+                "url": self.get_file_url(object_name),
                 "filename": file.filename,
-                "content_type": file.content_type
+                "content_type": file.content_type,
             }
 
         except HTTPException as e:
@@ -107,14 +130,23 @@ class R2Connection:
             raise HTTPException(status_code=500, detail="Internal server error during upload")
 
     @validate_connection
-    def get_file_url(self, object_name: str) -> str:
+    def list_images(self, prefix: str = "images", limit: int = 20) -> list:
         try:
-            url = f"{self.endpoint_url}/{self.bucket_name}/{object_name}"
-            log.info(f"Generated URL for {object_name}: {url}")
-            return url
+            response = self.s3_client.list_objects_v2(
+                Bucket=self.bucket_name, Prefix=prefix.strip("/"), MaxKeys=limit
+            )
+            return [
+                {
+                    "key": obj["Key"],
+                    "url": self.get_file_url(obj["Key"]),
+                    "size": obj["Size"],
+                    "last_modified": obj["LastModified"].isoformat(),
+                }
+                for obj in response.get("Contents", [])
+            ]
         except Exception as e:
-            log.error(f"Error generating file URL: {e}")
-            raise HTTPException(status_code=500, detail="Error generating file URL")
+            log.error(f"Error listing images: {e}")
+            raise HTTPException(status_code=500, detail="Error listing images")
 
     @validate_connection
     def delete_file(self, object_name: str):

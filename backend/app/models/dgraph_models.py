@@ -1,5 +1,17 @@
-from typing import List, Literal
+from typing import Literal
 
+from app.utils.dgraph_utils import (
+    DgraphIndexFormat as Predicate,
+)
+from app.utils.dgraph_utils import (
+    DgraphIndexType as IndexType,
+)
+from app.utils.dgraph_utils import (
+    DgraphTypeFormat as DgraphType,
+)
+from app.utils.dgraph_utils import (
+    DgraphUtils,
+)
 from pydantic import BaseModel, Field
 
 # Schema de Dgraph (nodos, índices y relaciones del documento, sección Dgraph > Modelado).
@@ -9,64 +21,40 @@ from pydantic import BaseModel, Field
 #     predicados con un índice que ordene;
 #   - las relaciones llevan @reverse para recorrerlas al revés (~LIKES = usuarios a los que les
 #     gusta un tag).
-DGRAPH_SCHEMA = """
-user_id: string @index(exact) .
-username: string @index(fulltext) .
+_PREDICATES = [
+    Predicate("user_id", "string", IndexType.INDEX_EXACT),
+    Predicate("username", "string", IndexType.INDEX_FULLTEXT),
+    Predicate("pin_id", "string", IndexType.INDEX_EXACT),
+    Predicate("image_url", "string"),
+    Predicate("title", "string", IndexType.INDEX_FULLTEXT),
+    Predicate("rating", "float", IndexType.INDEX_FLOAT),
+    Predicate("tag_id", "string", IndexType.INDEX_EXACT),
+    Predicate("name", "string", [IndexType.INDEX_FULLTEXT, IndexType.INDEX_EXACT]),
+    Predicate("board_id", "string", IndexType.INDEX_EXACT),
+    Predicate("board_name", "string", IndexType.INDEX_FULLTEXT),
+    Predicate("creator_id", "string", IndexType.INDEX_EXACT),
+    Predicate("FOLLOWS", "[uid]", reverse=True),
+    Predicate("LIKES", "[uid]", reverse=True),
+    Predicate("USES", "[uid]", reverse=True),
+    Predicate("SUBSCRIBED", "[uid]", reverse=True),
+    Predicate("OWNS", "[uid]", reverse=True),
+    Predicate("PUBLISHES", "[uid]", reverse=True),
+    Predicate("BELONGS", "[uid]", reverse=True),
+    Predicate("THEMED_ON", "[uid]", reverse=True),
+    Predicate("RELATED", "[uid]", reverse=True),
+]
 
-pin_id: string @index(exact) .
-image_url: string .
-title: string @index(fulltext) .
-rating: float @index(float) .
+_TYPES = [
+    DgraphType("User", [
+        "user_id", "username", "FOLLOWS", "LIKES", "USES",
+        "SUBSCRIBED", "OWNS", "PUBLISHES",
+    ]),
+    DgraphType("Pin", ["pin_id", "image_url", "title", "rating", "BELONGS"]),
+    DgraphType("Tag", ["tag_id", "name", "RELATED"]),
+    DgraphType("Board", ["board_id", "board_name", "creator_id", "THEMED_ON"]),
+]
 
-tag_id: string @index(exact) .
-name: string @index(fulltext, exact) .
-
-board_id: string @index(exact) .
-board_name: string @index(fulltext) .
-creator_id: string @index(exact) .
-
-FOLLOWS: [uid] @reverse .
-LIKES: [uid] @reverse .
-USES: [uid] @reverse .
-SUBSCRIBED: [uid] @reverse .
-OWNS: [uid] @reverse .
-PUBLISHES: [uid] @reverse .
-BELONGS: [uid] @reverse .
-THEMED_ON: [uid] @reverse .
-RELATED: [uid] @reverse .
-
-type User {
-    user_id
-    username
-    FOLLOWS
-    LIKES
-    USES
-    SUBSCRIBED
-    OWNS
-    PUBLISHES
-}
-
-type Pin {
-    pin_id
-    image_url
-    title
-    rating
-    BELONGS
-}
-
-type Tag {
-    tag_id
-    name
-    RELATED
-}
-
-type Board {
-    board_id
-    board_name
-    creator_id
-    THEMED_ON
-}
-"""
+DGRAPH_SCHEMA = DgraphUtils().create_full_schema(_TYPES, _PREDICATES)
 
 # Relaciones permitidas (nombre -> (tipo de origen, tipo de destino)). Facets
 EDGE_TYPES = {
@@ -107,10 +95,10 @@ class Board(BaseModel):
 
 class Nodes(BaseModel):
     """Nodos a crear. Se puede mandar solo algunos de los grupos."""
-    users: List[User] = []
-    tags: List[Tag] = []
-    pins: List[Pin] = []
-    boards: List[Board] = []
+    users: list[User] = []
+    tags: list[Tag] = []
+    pins: list[Pin] = []
+    boards: list[Board] = []
 
 
 class Edge(BaseModel):
@@ -123,4 +111,4 @@ class Edge(BaseModel):
 
 
 class Edges(BaseModel):
-    edges: List[Edge]
+    edges: list[Edge]
