@@ -232,3 +232,51 @@ table.data th { background: #fafafa; position: sticky; top: 0; }
     transition-duration: 0.01ms !important;
   }
 }
+
+/* ---------- Actividad (Cassandra) ---------- */
+.recent-searches { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; margin-bottom: 24px; }
+.row-label { display: inline-flex; align-items: center; gap: 4px; }
+.activity-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; }
+.activity-row { display: flex; align-items: center; gap: 12px; padding: 10px 4px; border-bottom: 1px solid var(--soft); }
+.activity-row:last-child { border-bottom: 0; }
+.activity-icon { width: 34px; height: 34px; border-radius: 50%; display: grid; place-items: center; background: var(--soft); color: var(--muted); flex-shrink: 0; }
+.activity-icon.kind-like, .activity-icon.kind-save { background: #fde8eb; color: var(--red); }
+.activity-text { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+.activity-target { font-weight: 600; }
+a.activity-target:hover, .linklike:hover { text-decoration: underline; }
+.linklike { background: none; border: 0; padding: 0; font: inherit; color: inherit; cursor: pointer; text-align: left; }
+.activity-thumb { width: 48px; flex-shrink: 0; border: 0; padding: 0; background: none; cursor: pointer; border-radius: 10px; overflow: hidden; }
+.activity-thumb .smart-img.rounded { border-radius: 10px; }
+.imported-profile { display: flex; gap: 16px; align-items: flex-start; }
+.imported-name { font-size: 1.2rem; }
+
+/* ---------- Analítica: una serie, un color ---------- */
+.viz { --viz-1: #257de0; --viz-track: #f0f0f0; }
+.stat-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 12px; margin: 8px 0 32px; }
+.stat-tile { border: 1px solid var(--soft); border-radius: var(--radius); padding: 14px 16px; }
+.stat-label { color: var(--muted); font-size: 0.85rem; }
+.stat-value { font-size: 1.9rem; font-weight: 700; line-height: 1.2; font-variant-numeric: tabular-nums; }
+.hbar-chart { display: flex; flex-direction: column; gap: 8px; --viz-1: #257de0; }
+.hbar-row { display: grid; grid-template-columns: minmax(90px, 38%) 1fr auto; align-items: center; gap: 10px; border-radius: 6px; outline-offset: 2px; }
+.hbar-row:hover .hbar-fill, .hbar-row:focus-visible .hbar-fill { filter: brightness(1.12); }
+.hbar-label { font-size: 0.88rem; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+a.hbar-label:hover { text-decoration: underline; }
+.hbar-track { height: 14px; display: block; }
+.hbar-fill { display: block; height: 100%; min-width: 3px; background: var(--viz-1); border-radius: 0 4px 4px 0; }
+.hbar-value { font-size: 0.85rem; font-weight: 600; font-variant-numeric: tabular-nums; min-width: 2ch; text-align: right; }
+.col-chart { margin: 0; --viz-1: #257de0; }
+.col-plot { display: flex; gap: 8px; height: 180px; }
+.col-axis { display: flex; flex-direction: column; justify-content: space-between; font-size: 0.72rem; color: var(--muted); text-align: right; min-width: 2ch; font-variant-numeric: tabular-nums; }
+.col-bars { flex: 1; display: flex; align-items: flex-end; gap: 2px; border-bottom: 1px solid var(--soft-2);
+  background: linear-gradient(to bottom, var(--soft) 1px, transparent 1px) 0 0 / 100% 50%; }
+.col { position: relative; flex: 1; height: 100%; display: flex; align-items: flex-end; justify-content: center; cursor: default; outline-offset: 1px; }
+.col-fill { display: block; width: min(70%, 28px); background: var(--viz-1); border-radius: 4px 4px 0 0; min-height: 0; }
+.col:hover .col-fill, .col:focus-visible .col-fill { filter: brightness(1.12); }
+.col-tip { position: absolute; bottom: calc(100% - 4px); left: 50%; transform: translate(-50%, -4px); background: #111; color: #fff; font-size: 0.75rem;
+  padding: 4px 8px; border-radius: 6px; white-space: nowrap; pointer-events: none; opacity: 0; transition: opacity 0.1s; z-index: 2; }
+.col:hover .col-tip, .col:focus-visible .col-tip { opacity: 1; }
+.col-labels { display: flex; gap: 2px; margin-left: calc(2ch + 8px); font-size: 0.7rem; color: var(--muted); }
+.col-labels span { flex: 1; text-align: center; }
+.chart-table { margin-top: 10px; font-size: 0.85rem; }
+.chart-table summary { cursor: pointer; color: var(--muted); }
+.chart-table table { margin-top: 8px; max-width: 360px; }

@@ -1,14 +1,16 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { Link, useLocation, useParams } from 'react-router-dom'
-import { ArrowLeft, Image, Users } from 'lucide-react'
+import { Activity, ArrowLeft, Image, Users } from 'lucide-react'
 import Section from '../components/Section.jsx'
 import PinGrid from '../components/PinGrid.jsx'
 import Modal from '../components/Modal.jsx'
 import Avatar from '../components/Avatar.jsx'
+import ActivityFeed from '../components/ActivityFeed.jsx'
 import { AsyncBlock, EmptyState, SkeletonList } from '../components/States.jsx'
 import { useAsync } from '../lib/useAsync.js'
 import { formatDate } from '../lib/normalize.js'
-import { DEMO_USER, getCollaboratorSuggestions, getPinsByTag, getUserBoards } from '../api/client.js'
+import { loadBoardActivity } from '../lib/activity.js'
+import { DEMO_USER, getCollaboratorSuggestions, getPinsByTag, getUserBoards, once, recordBoardEvent, toUuid } from '../api/client.js'
 
 function CollaboratorsModal({ boardId, onClose }) {
   const [minMatches, setMinMatches] = useState(1)
@@ -63,6 +65,20 @@ export default function BoardDetail() {
   const ideas = useAsync(() => getPinsByTag(tag), [tag], { enabled: !!tag })
   const [collab, setCollab] = useState(false)
 
+  // Visitar el tablero queda en board_events; luego mostramos sólo los eventos de este tablero
+  const boardKey = board?.board_id
+  useEffect(() => {
+    if (board && once(`board-view|${board.board_id}`)) recordBoardEvent('view', board)
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [boardKey])
+  const activity = useAsync(
+    () =>
+      new Promise((r) => setTimeout(r, 400))
+        .then(() => loadBoardActivity(50))
+        .then((items) => items.filter((i) => i.boardId === toUuid(boardId))),
+    [boardId, boardKey],
+  )
+
   if (!fromState && lookup.loading) return <SkeletonList count={4} />
 
   return (
@@ -101,6 +117,17 @@ export default function BoardDetail() {
       ) : (
         <EmptyState title="Aún no hay pines en este tablero" icon={Image} />
       )}
+
+      <Section title="Actividad del tablero">
+        <AsyncBlock
+          res={activity}
+          feature="Actividad del tablero"
+          skeleton={<SkeletonList count={3} />}
+          empty={<EmptyState title="Sin actividad registrada" icon={Activity} />}
+        >
+          {(items) => <ActivityFeed items={items.slice(0, 8)} />}
+        </AsyncBlock>
+      </Section>
 
       {collab && <CollaboratorsModal boardId={boardId} onClose={() => setCollab(false)} />}
     </>

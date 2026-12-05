@@ -1,9 +1,9 @@
 import { useEffect, useState } from 'react'
 import { Bookmark, Heart } from 'lucide-react'
-import { DEMO_USER, getPinReactions, setPinReaction, track } from '../api/client.js'
+import { DEMO_USER, getPinReactions, recordActivity, recordCategories, recordInteraction, setPinReaction } from '../api/client.js'
 
 // Like/save de un pin. El estado vive en Cassandra (reactions_by_pin).
-export default function ReactionButtons({ pinId, compact = false }) {
+export default function ReactionButtons({ pinId, tags = [], authorId, compact = false }) {
   const [state, setState] = useState(null)
   const [busy, setBusy] = useState(false)
 
@@ -28,7 +28,13 @@ export default function ReactionButtons({ pinId, compact = false }) {
     try {
       const saved = await setPinReaction(pinId, DEMO_USER.id, { [field]: next[field] })
       setState(saved)
-      track('click', 'post', pinId, { action: field === 'liked' ? 'like' : 'save' })
+      // El backend ya registra like/unlike/save/unsave en events_by_user; aquí sólo las tablas de analítica
+      if (next[field]) {
+        const action = field === 'liked' ? 'like' : 'save'
+        recordActivity(action, { pinId })
+        recordCategories(tags, field === 'liked' ? 4 : 5)
+        recordInteraction(pinId, authorId, action)
+      }
     } catch {
       setState(previous)
     } finally {

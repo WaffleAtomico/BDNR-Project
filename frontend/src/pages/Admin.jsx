@@ -1,5 +1,6 @@
 import { useState } from 'react'
-import { CircleAlert, CircleCheck, Database, Table } from 'lucide-react'
+import { Link } from 'react-router-dom'
+import { ChartColumn, CircleAlert, CircleCheck, Database, Table } from 'lucide-react'
 import Section from '../components/Section.jsx'
 import { AsyncBlock, EmptyState, ErrorState, SkeletonList } from '../components/States.jsx'
 import { useAsync } from '../lib/useAsync.js'
@@ -58,7 +59,12 @@ export default function Admin() {
 
   return (
     <>
-      <h1 className="page-title">Estado del sistema</h1>
+      <div className="section-head">
+        <h1 className="page-title">Estado del sistema</h1>
+        <Link to="/analytics" className="btn dark small">
+          <ChartColumn size={15} aria-hidden="true" /> Ver analítica de actividad
+        </Link>
+      </div>
 
       <div className="two-col">
         <Section title="Servicios" actions={<button className="btn small" onClick={() => health.reload()}>Actualizar</button>}>

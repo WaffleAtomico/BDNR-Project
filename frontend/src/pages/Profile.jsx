@@ -1,15 +1,26 @@
 import { useState } from 'react'
 import { Link } from 'react-router-dom'
-import { Bookmark, FolderOpen, Heart, Tag, UserPlus, Users } from 'lucide-react'
+import { Activity, Bookmark, ExternalLink, FileText, FolderOpen, Heart, Tag, UserPlus, Users } from 'lucide-react'
 import Section from '../components/Section.jsx'
 import BoardCard from '../components/BoardCard.jsx'
 import Avatar from '../components/Avatar.jsx'
 import PinGrid from '../components/PinGrid.jsx'
+import ActivityFeed from '../components/ActivityFeed.jsx'
+import Modal from '../components/Modal.jsx'
+import SmartImage from '../components/SmartImage.jsx'
 import { AsyncBlock, EmptyState, SkeletonList } from '../components/States.jsx'
 import { useAsync } from '../lib/useAsync.js'
+import { formatDate, ratioFor } from '../lib/normalize.js'
+import { byDateDesc, fromTypedEvent, fromUserEvent, isRedundantClick } from '../lib/activity.js'
 import {
+  DEMO_IDS,
   DEMO_USER,
   followUser,
+  getCassandraPost,
+  getCassandraPostsByUser,
+  getCassandraProfile,
+  getUserEvents,
+  getUserEventsByType,
   getPinsByIds,
   getSuggestedUsers,
   getUserBoards,
@@ -26,6 +37,8 @@ const TABS = [
   ['interests', 'Intereses'],
   ['network', 'Red'],
   ['suggested', 'Sugeridos'],
+  ['activity', 'Actividad'],
+  ['imported', 'Importados'],
 ]
 
 function FollowButton({ userId, following, onDone }) {
@@ -167,6 +180,173 @@ function ReactionTab({ kind, title, emptyTitle, icon }) {
   )
 }
 
+// ---------- Actividad (Cassandra) ----------
+const ACTIVITY_FILTERS = [
+  ['all', 'Todo'],
+  ['view', 'Vistas'],
+  ['like', 'Me gusta'],
+  ['save', 'Guardados'],
+  ['search', 'Búsquedas'],
+]
+
+// "Todo" y "Búsquedas" vienen de events_by_user; vistas, me gusta y guardados de user_events_by_type
+function loadActivity(filter) {
+  if (filter === 'all') return getUserEvents(DEMO_USER.id, { limit: 40 }).then((r) => r.filter((e) => !isRedundantClick(e)).map(fromUserEvent))
+  if (filter === 'search') return getUserEvents(DEMO_USER.id, { limit: 40, event_type: 'search' }).then((r) => r.map(fromUserEvent))
+  return getUserEventsByType(DEMO_USER.uuid, filter, 40).then((r) => r.map(fromTypedEvent))
+}
+
+function ActivityTab() {
+  const [filter, setFilter] = useState('all')
+  const res = useAsync(() => loadActivity(filter).then((items) => items.sort(byDateDesc)), [filter])
+  return (
+    <Section
+      title="Tu actividad"
+      actions={
+        <div className="chips">
+          {ACTIVITY_FILTERS.map(([k, label]) => (
+            <button key={k} className={`chip ${filter === k ? 'active' : ''}`} onClick={() => setFilter(k)}>
+              {label}
+            </button>
+          ))}
+        </div>
+      }
+    >
+      <AsyncBlock
+        res={res}
+        feature="Actividad"
+        skeleton={<SkeletonList count={6} />}
+        empty={<EmptyState title="Sin actividad todavía" text="Abre pines, dales me gusta o busca etiquetas." icon={Activity} />}
+      >
+        {(items) => <ActivityFeed items={items} />}
+      </AsyncBlock>
+    </Section>
+  )
+}
+
+// ---------- Datos importados de Pinterest (Cassandra) ----------
+const clean = (v) => (v == null || v === 'None' || v === '' ? null : v)
+const parseList = (v) => {
+  if (Array.isArray(v)) return v
+  const s = clean(v)
+  if (!s) return []
+  try {
+    return JSON.parse(s.replace(/'/g, '"'))
+  } catch {
+    return []
+  }
+}
+
+function ImportedProfile() {
+  const res = useAsync(() => getCassandraProfile(DEMO_IDS.cassandraProfile), [])
+  return (
+    <AsyncBlock res={res} feature="Perfil importado" skeleton={<SkeletonList count={3} />} empty={<EmptyState title="Perfil no encontrado" />}>
+      {(p) => (
+        <div className="card imported-profile">
+          <Avatar name={clean(p.nickname) || clean(p.name) || p.profile_id} src={clean(p.profile_picture)} size={72} />
+          <div className="stack tight">
+            <strong className="imported-name">{clean(p.name) || clean(p.nickname)}</strong>
+            {clean(p.nickname) && <span className="muted">@{p.nickname}</span>}
+            {clean(p.bio) && <p style={{ margin: 0 }}>{p.bio}</p>}
+            <div className="profile-stats small">
+              <span>{p.follower_count ?? 0} seguidores</span>
+              <span>{p.following_count ?? 0} siguiendo</span>
+              <span>{p.boards_num ?? 0} tableros</span>
+            </div>
+            {clean(p.url) && (
+              <a className="small linklike" href={p.url} target="_blank" rel="noreferrer">
+                Ver en Pinterest <ExternalLink size={13} aria-hidden="true" />
+              </a>
+            )}
+          </div>
+        </div>
+      )}
+    </AsyncBlock>
+  )
+}
+
+function ImportedPostModal({ postId, onClose }) {
+  const res = useAsync(() => getCassandraPost(postId), [postId])
+  return (
+    <Modal onClose={onClose}>
+      <AsyncBlock res={res} feature="Publicación" skeleton={<SkeletonList count={5} />} empty={<EmptyState title="Publicación no encontrada" />}>
+        {(post) => {
+          // En posts_by_id "url" es el enlace a Pinterest; la imagen está en image_video_url / attached_files
+          const image = clean(post.image_video_url) || parseList(post.attached_files)[0] || null
+          const tags = [...parseList(post.categories), ...parseList(post.hashtags)].slice(0, 8)
+          return (
+            <div className="stack">
+              <SmartImage src={image} alt={clean(post.title) || ''} ratio={1} />
+              <h2>{clean(post.title) || 'Publicación'}</h2>
+              <div className="muted small">
+                {clean(post.user_name) && `@${post.user_name} · `}
+                {formatDate(post.date_posted)}
+              </div>
+              {clean(post.content) && <p style={{ margin: 0 }}>{post.content}</p>}
+              <div className="profile-stats small">
+                <span>{post.likes ?? 0} me gusta</span>
+                <span>{post.comments_num ?? 0} comentarios</span>
+                <span>{post.followers ?? 0} seguidores del autor</span>
+              </div>
+              {tags.length > 0 && (
+                <div className="chips">
+                  {tags.map((t) => (
+                    <Link key={t} className="chip link" to={`/explore?tag=${encodeURIComponent(t)}`} onClick={onClose}>
+                      {t}
+                    </Link>
+                  ))}
+                </div>
+              )}
+            </div>
+          )
+        }}
+      </AsyncBlock>
+    </Modal>
+  )
+}
+
+function ImportedTab() {
+  const [creator, setCreator] = useState(DEMO_IDS.cassandraCreators[0])
+  const [openPost, setOpenPost] = useState(null)
+  const posts = useAsync(() => getCassandraPostsByUser(creator, 24), [creator])
+  return (
+    <>
+      <Section title="Perfil de Pinterest importado">
+        <ImportedProfile />
+      </Section>
+      <Section
+        title="Publicaciones por creador"
+        actions={
+          <div className="chips">
+            {DEMO_IDS.cassandraCreators.map((id, i) => (
+              <button key={id} className={`chip ${creator === id ? 'active' : ''}`} onClick={() => setCreator(id)}>
+                Creador {i + 1}
+              </button>
+            ))}
+          </div>
+        }
+      >
+        <AsyncBlock res={posts} feature="Publicaciones" empty={<EmptyState title="Sin publicaciones" icon={FileText} />}>
+          {(list) => (
+            <div className="masonry">
+              {list.map((p) => (
+                <div key={p.post_id} className="masonry-item pin-card">
+                  <button type="button" className="pin-media" onClick={() => setOpenPost(p.post_id)} aria-label={`Abrir ${p.title || 'publicación'}`}>
+                    <SmartImage src={clean(p.image_video_url)} alt={p.title || ''} ratio={ratioFor(p.post_id)} />
+                  </button>
+                  {clean(p.title) && <div className="pin-title">{p.title}</div>}
+                  <div className="muted small" style={{ padding: '0 4px' }}>{formatDate(p.date_posted)}</div>
+                </div>
+              ))}
+            </div>
+          )}
+        </AsyncBlock>
+      </Section>
+      {openPost && <ImportedPostModal postId={openPost} onClose={() => setOpenPost(null)} />}
+    </>
+  )
+}
+
 export default function Profile() {
   const [tab, setTab] = useState('boards')
   const network = useAsync(() => getUserNetwork(DEMO_USER.id), [])
@@ -227,6 +407,9 @@ export default function Profile() {
         </Section>
       )}
       {tab === 'network' && <NetworkTab network={network} />}
+      {tab === 'suggested' && <SuggestedTab />}
+      {tab === 'activity' && <ActivityTab />}
+      {tab === 'imported' && <ImportedTab />}
       {tab === 'suggested' && <SuggestedTab network={network} />}
     </>
   )

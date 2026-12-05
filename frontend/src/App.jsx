@@ -11,6 +11,7 @@ import BoardDetail from './pages/BoardDetail.jsx'
 import Profile from './pages/Profile.jsx'
 import Upload from './pages/Upload.jsx'
 import Admin from './pages/Admin.jsx'
+import Analytics from './pages/Analytics.jsx'
 
 export default function App() {
   return (
@@ -26,6 +27,7 @@ export default function App() {
           <Route path="/profile" element={<Profile />} />
           <Route path="/upload" element={<Upload />} />
           <Route path="/admin" element={<Admin />} />
+          <Route path="/analytics" element={<Analytics />} />
           <Route
             path="*"
             element={

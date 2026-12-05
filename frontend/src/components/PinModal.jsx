@@ -8,7 +8,7 @@ import ReactionButtons from './ReactionButtons.jsx'
 import { AsyncBlock, SkeletonList } from './States.jsx'
 import { useAsync } from '../lib/useAsync.js'
 import { normalizePin, formatDate, newId } from '../lib/normalize.js'
-import { DEMO_USER, createComment, getPinComments, getPinHierarchy, getPinsByIds, track } from '../api/client.js'
+import { DEMO_USER, createComment, getPinComments, getPinHierarchy, getPinsByIds, once, recordCategories, recordInteraction, track } from '../api/client.js'
 
 const PinModalCtx = createContext({ openPin: () => {} })
 export const usePinModal = () => useContext(PinModalCtx)
@@ -121,6 +121,13 @@ function PinDetail({ initial, onClose }) {
 
   const fetched = full.data?.[0] ? normalizePin(full.data[0]) : null
   const pin = { ...initial, ...(fetched || {}), image: fetched?.image || initial.image }
+  // Cuando ya conocemos etiquetas y autor: interés por categoría (nivel 2) y vista en la actividad del autor
+  useEffect(() => {
+    if (!fetched || !once(`pin-open|${id}`)) return
+    recordCategories(fetched.tags, 2)
+    recordInteraction(id, fetched.authorId, 'view')
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [fetched?.id])
   const author = pin.authorId === DEMO_USER.id ? DEMO_USER.username : pin.authorName || 'Usuario'
 
   return (
@@ -131,7 +138,7 @@ function PinDetail({ initial, onClose }) {
         </div>
         <div className="pin-detail-body">
           <div className="pin-actions">
-            <ReactionButtons pinId={id} />
+            <ReactionButtons pinId={id} tags={pin.tags} authorId={pin.authorId} />
             {pin.image && (
               <a className="btn ghost" href={pin.image} target="_blank" rel="noreferrer">
                 Abrir imagen <ExternalLink size={15} aria-hidden="true" />

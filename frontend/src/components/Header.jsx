@@ -2,7 +2,7 @@ import { useState } from 'react'
 import { Link, NavLink, useNavigate, useSearchParams } from 'react-router-dom'
 import { Search } from 'lucide-react'
 import Avatar from './Avatar.jsx'
-import { DEMO_USER, logSearch, track } from '../api/client.js'
+import { DEMO_USER, logSearch } from '../api/client.js'
 
 const NAV = [
   ['/', 'Para ti'],
@@ -10,6 +10,7 @@ const NAV = [
   ['/discover', 'Descubrir'],
   ['/boards', 'Tableros'],
   ['/upload', 'Crear'],
+  ['/analytics', 'Analítica'],
   ['/admin', 'Estado'],
 ]
 
@@ -23,7 +24,6 @@ export default function Header() {
     const value = q.trim()
     if (!value) return
     logSearch(DEMO_USER.id, value).catch(() => {})
-    track('search', 'post', '', { query: value })
     navigate(`/explore?tag=${encodeURIComponent(value)}`)
   }
 

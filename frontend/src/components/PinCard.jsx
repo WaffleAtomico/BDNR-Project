@@ -23,7 +23,7 @@ export default function PinCard({ pin, meta }) {
           {pin.title}
         </div>
       )}
-      <ReactionButtons pinId={pin.id} compact />
+      <ReactionButtons pinId={pin.id} tags={pin.tags} authorId={pin.authorId} compact />
       {pin.tags?.length > 0 && (
         <div className="chips small">
           {pin.tags.slice(0, 2).map((t) => (

@@ -60,7 +60,8 @@ async def health_check():
     r2_status = "OK"
     try:
         if r2_conn:
-            r2_conn.s3_client.list_buckets()
+            # Bucket-scoped tokens can't ListBuckets; check only the configured bucket
+            r2_conn.s3_client.list_objects_v2(Bucket=r2_conn.bucket_name, MaxKeys=1)
         else:
             r2_status = "Not Initialized"
     except Exception as e:

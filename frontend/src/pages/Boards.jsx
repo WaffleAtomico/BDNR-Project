@@ -1,12 +1,14 @@
 import { useState } from 'react'
-import { FolderOpen, Plus, Users } from 'lucide-react'
+import { Activity, FolderOpen, Plus, Users } from 'lucide-react'
 import Section from '../components/Section.jsx'
 import BoardCard from '../components/BoardCard.jsx'
 import Modal from '../components/Modal.jsx'
-import { AsyncBlock, EmptyState } from '../components/States.jsx'
+import ActivityFeed from '../components/ActivityFeed.jsx'
+import { AsyncBlock, EmptyState, SkeletonList } from '../components/States.jsx'
 import { useAsync } from '../lib/useAsync.js'
 import { newId } from '../lib/normalize.js'
-import { DEMO_USER, createBoard, getRecommendedBoards, getUserBoards } from '../api/client.js'
+import { loadBoardActivity } from '../lib/activity.js'
+import { DEMO_USER, createBoard, getRecommendedBoards, getUserBoards, recordBoardEvent } from '../api/client.js'
 
 function CreateBoardModal({ onClose, onCreated }) {
   const [form, setForm] = useState({ title: '', description: '', tags: '' })
@@ -27,6 +29,7 @@ function CreateBoardModal({ onClose, onCreated }) {
     }
     try {
       await createBoard(board)
+      recordBoardEvent('create', board)
       onCreated(board)
       onClose()
     } catch (err) {
@@ -68,6 +71,7 @@ export default function Boards() {
   const mine = useAsync(() => getUserBoards(DEMO_USER.id), [])
   const recommended = useAsync(() => getRecommendedBoards(DEMO_USER.id, 10), [])
   const [creating, setCreating] = useState(false)
+  const activity = useAsync(() => loadBoardActivity(20), [])
 
   return (
     <>
@@ -112,7 +116,18 @@ export default function Boards() {
         </AsyncBlock>
       </Section>
 
-      {creating && <CreateBoardModal onClose={() => setCreating(false)} onCreated={(b) => mine.setData([b, ...(mine.data || [])])} />}
+      <Section title="Actividad en tableros">
+        <AsyncBlock
+          res={activity}
+          feature="Actividad en tableros"
+          skeleton={<SkeletonList count={4} />}
+          empty={<EmptyState title="Sin actividad en tableros" text="Crea o visita un tablero y aparecerá aquí." icon={Activity} />}
+        >
+          {(items) => <ActivityFeed items={items.slice(0, 10)} />}
+        </AsyncBlock>
+      </Section>
+
+      {creating && <CreateBoardModal onClose={() => setCreating(false)} onCreated={(b) => (mine.setData([b, ...(mine.data || [])]), setTimeout(activity.reload, 400))} />}
     </>
   )
 }
