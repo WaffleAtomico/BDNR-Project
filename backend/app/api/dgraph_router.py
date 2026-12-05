@@ -176,7 +176,11 @@ async def get_network(user_id: str):
                 DgraphValueVar("following", "FOLLOWS"),
                 DgraphValueVar("followers", "~FOLLOWS"),
             ]),
-            DgraphBlock("me", "eq(user_id, $user_id)", attributes=["user_id", "username"]),
+            DgraphBlock("me", "eq(user_id, $user_id)", attributes=[
+                "user_id",
+                "username",
+                DgraphRelationFormat("count(~FOLLOWS)", alias="followers_count"),
+            ]),
             DgraphBlock("follows", "uid(following)", pagination="orderasc: username",
                         attributes=["user_id", "username"]),
             DgraphBlock("mutuals", "uid(following)",
